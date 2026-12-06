@@ -133,7 +133,7 @@ defaultFilters.fromTo = function(start, end, locale) {
         start_str = start_date.toLocaleDateString(locale, options);
     }
     else if (start_date.getDay() != end_date.getDay()) {
-        if (locale == 'nl') {
+        if (locale == 'nl-NL') {
             options = {weekday: "long", day: 'numeric'};
         } else {
             options = {weekday: "long", day: 'numeric', month: 'long'};
@@ -384,7 +384,6 @@ defaultFilters.translate = function(input, locale) {
 // Pad numbers with 0 if single digit. 1 will become "01"
 // Example: {input | padIndex}
 subTemplatingFilters.padNumber = function(input) {
-    console.log(input)
     if (!input || typeof input !== 'number') return input
     return input.toString().padStart(2, "0")
 }

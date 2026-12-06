@@ -248,6 +248,7 @@ module.exports = function(app, io) {
         if (req.body.scope && typeof(req.body.scope === "array")) {
             update.scope = req.body.scope.map(item => {return {name: item}});
         }
+        if (req.body.scopeMode) update.scopeMode = req.body.scopeMode;  // CUSTOM ADDITION
         if (req.body.template) update.template = req.body.template;
         if (req.body.alttemplate) update.alttemplate = req.body.alttemplate;  // CUSTOM ADDITION
         if (req.body.customFields) update.customFields = req.body.customFields;
@@ -316,6 +317,7 @@ module.exports = function(app, io) {
         if (req.body.cvssv3) finding.cvssv3 = req.body.cvssv3;
         if (req.body.cvssv4) finding.cvssv4 = req.body.cvssv4;
         if (req.body.poc) finding.poc = req.body.poc;
+        if (req.body.scopeMode) finding.scopeMode = req.body.scopeMode;
         if (req.body.scope) finding.scope = req.body.scope;
         if (req.body.status !== undefined) finding.status = req.body.status;
         if (req.body.category) finding.category = req.body.category
@@ -364,6 +366,7 @@ module.exports = function(app, io) {
         if (req.body.cvssv3) finding.cvssv3 = req.body.cvssv3;
         if (req.body.cvssv4) finding.cvssv4 = req.body.cvssv4;
         if (!_.isNil(req.body.poc)) finding.poc = req.body.poc;
+        if (!_.isNil(req.body.scopeMode)) finding.scopeMode = req.body.scopeMode;
         if (!_.isNil(req.body.scope)) finding.scope = req.body.scope;
         if (req.body.status !== undefined) finding.status = req.body.status;
         if (req.body.category) finding.category = req.body.category
@@ -453,7 +456,6 @@ module.exports = function(app, io) {
             var reportDoc = await reportGenerator.generateDoc(audit);
 
             // BEGIN CUSTOM ALTERATION
-            console.log(audit)
             var audit_name = `${translate.translate('auditBaseName', locale=audit.locale)}-${('shortName' in audit.company && audit.company.shortName != undefined) ? audit.company.shortName : audit.company.name}-${new Date(audit.date_start).getFullYear().toString().slice(-2)}.${audit.customFields.find((e) => e.customField.label == 'Projectnummer').text}-v0.1`.replace(/[\\\/:*?"<>|]/g, "");
             Response.SendFile(res, `${audit_name}.${audit.template.ext || 'docx'}`, reportDoc);
             // END CUSTOM ALTERATION

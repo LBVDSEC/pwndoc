@@ -12,21 +12,28 @@ let subTemplatingFilters = {} // Used for sub-templating in UI
 
 defaultFilters.filterAndSortFindings = function (input) {
     filtered = input.filter((f) => {
-        let score = f.cvss4 ? f.cvss4.baseMetricScore : parseFloat(f.cvss.baseMetricScore);
-        score = isNaN(score) ? 0 : score;
-        return score > 0;
+        if (f.cvss) {
+            let score = isNaN(f.cvss.score) ? parseFloat(f.cvss.score) : f.cvss.score;
+            return score > 0;
+        }
+        return false;
     })
     sorted = filtered.sort((a, b) => {
-        score_a = a.cvss4 ? a.cvss4.baseMetricScore : parseFloat(a.cvss.baseMetricScore);
-        score_b = b.cvss4 ? b.cvss4.baseMetricScore : parseFloat(b.cvss.baseMetricScore);
-        return a > b;
+        let score_a = isNaN(a.score) ? parseFloat(a.score) : a.score;
+        let score_b = isNaN(b.score) ? parseFloat(b.score) : b.score;
+        return score_a < score_b;
     })
     return sorted;
 }
 
 defaultFilters.filterInfoFindings = function (input) {
     filtered = input.filter((f) => {
-        let score = f.cvss4 ? f.cvss4.baseMetricScore : parseFloat(f.cvss.baseMetricScore);
+        if (f.cvss) {
+            let score = isNaN(f.score) ? parseFloat(f.score) : f.score;
+            return score == 0;
+        }
+        return true;
+        let score = f.cvss ? f.cvss.baseMetricScore : parseFloat(f.cvss.baseMetricScore);
         score = isNaN(score) ? 0 : score;
         return score == 0;
     })
@@ -37,12 +44,12 @@ defaultFilters.objHasField = function(input, field) {
     return input && input.hasOwnProperty(field);
 }
 
-var numbers = {'nl': ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven',
-                      'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien',
-                      'vijftien', 'zestien', 'zeventien', 'achtien', 'negentien', 'twintig'],
-               'en': ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
-                      'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen',
-                      'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']};
+var numbers = {'nl-NL': ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven',
+                         'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien',
+                         'vijftien', 'zestien', 'zeventien', 'achtien', 'negentien', 'twintig'],
+               'en-US': ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+                         'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen',
+                         'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']};
 
 defaultFilters.CVSSlink = function(vector) {
     // fix breaking word with special characters in reference
@@ -91,18 +98,27 @@ defaultFilters.extractTargets = function(input, mode='regex') {
         if (!Array.isArray(input))
             input = [input]
         for (line of input) {
-            console.log(line);
             if (line.length == 0)
                 continue;
             targets = [...new Set(line.match(/((https?:\/\/){0,1}[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*))/g))] ?? []
             out = out.concat(targets)
         }
         return out;
+    } else {
+        out = []
+        if (!Array.isArray(input))
+            input = [input]
+        for (line of input) {
+            if (line.length == 0)
+                continue;
+            targets = [...new Set([...line.matchAll(/<p>(.+?)<\/p>/g)].map((match) => match[1]))] ?? []
+            out = out.concat(targets)
+        }
+        return out;
     }
-    return input;
 }
 
-defaultFilters.generateTargetsTable = function(input, lang='nl') {
+defaultFilters.generateTargetsTable = function(input, lang='nl-NL') {
     // source: https://gist.github.com/aminnj/5ca372aa2def72fb017b531c894afdca
     char_weights = {
         " ": 4.4453125,  "!": 4.4453125,  '"': 5.6796875,
@@ -416,15 +432,14 @@ defaultFilters.digidTable = function(input) {
 }
 
 defaultFilters.digidTableSubstituter = function(input) {
-    input = input.replace(
+    input = input.replaceAll(
         '<w:r><w:t xml:space="preserve">__PLACEHOLDER_DIGID_YES__</w:t></w:r>',
         '<w:r w:rsidRPr="00523A53"><w:rPr><w:color w:val="00B050"/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr><w:sym w:font="Wingdings" w:char="F0FC"/></w:r>'
     );
-    input = input.replace(
+    input = input.replaceAll(
         '<w:r><w:t xml:space="preserve">__PLACEHOLDER_DIGID_NO__</w:t></w:r>', 
         '<w:r w:rsidRPr="006540EF"><w:rPr><w:color w:val="FF0000"/><w:sz w:val="44"/><w:szCs w:val="44"/></w:rPr><w:t>X</w:t></w:r>'
     );
-    console.log(input)
     return input;
 }
 

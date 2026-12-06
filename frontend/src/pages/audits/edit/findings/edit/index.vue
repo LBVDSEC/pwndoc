@@ -342,9 +342,12 @@
                         <q-card>
                             <q-card-section>
                                 <q-select
-                                    :label="$t('scopeMode')"
+                                    ref="scopeModeField"
+                                    id="scopeModeField"
+                                    label-slot
                                     stack-label
                                     class="col-md-6 col-12"
+                                    :class="{'highlighted-border': fieldHighlighted == 'scopeModeField' && commentMode}"
                                     v-model="finding.scopeMode"
                                     :options="[{label: $t('regex'), value: 'regex'},{label: $t('lines'), value: 'lines'}]"
                                     map-options
@@ -352,7 +355,14 @@
                                     options-sanitize
                                     outlined
                                     :readonly="frontEndAuditState !== AUDIT_VIEW_STATE.EDIT"
-                                />
+                                    >
+                                        <template v-slot:label>
+                                            {{$t('scopeMode')}}
+                                        </template>
+                                        <q-badge v-if="commentMode && canCreateComment" color="deep-purple" floating class="cursor-pointer" @click="createComment('scopeModeField')">
+                                            <q-icon name="add_comment" size="xs" />
+                                        </q-badge>
+                                    </q-select>
                             </q-card-section>
                             <q-card-section>
                                 <q-field 
@@ -369,7 +379,7 @@
                                     <template v-slot="control">
                                         <basic-editor 
                                         v-model="finding.scope"
-                                        :toolbar="['format', 'marks', 'link']"
+                                        :toolbar="[]"
                                         :editable="isFieldEditable('scope')"
                                         fieldName="affectedField"
                                         :commentMode="commentMode && canCreateComment"
