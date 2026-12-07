@@ -13,29 +13,27 @@ let subTemplatingFilters = {} // Used for sub-templating in UI
 defaultFilters.filterAndSortFindings = function (input) {
     filtered = input.filter((f) => {
         if (f.cvss) {
-            let score = isNaN(f.cvss.score) ? parseFloat(f.cvss.score) : f.cvss.score;
+            let score = (typeof f.cvss.score === 'string') ? parseFloat(f.cvss.score) : f.cvss.score;
             return score > 0;
         }
         return false;
     })
     sorted = filtered.sort((a, b) => {
-        let score_a = isNaN(a.score) ? parseFloat(a.score) : a.score;
-        let score_b = isNaN(b.score) ? parseFloat(b.score) : b.score;
-        return score_a < score_b;
+        let score_a = (typeof a.cvss.score === 'string') ? parseFloat(a.cvss.score) : a.cvss.score;
+        let score_b = (typeof b.cvss.score === 'string') ? parseFloat(b.cvss.score) : b.cvss.score;
+        return score_b - score_a;
     })
+    sorted.forEach((e) => console.log([e.title, e.cvss.score]))
     return sorted;
 }
 
 defaultFilters.filterInfoFindings = function (input) {
     filtered = input.filter((f) => {
         if (f.cvss) {
-            let score = isNaN(f.score) ? parseFloat(f.score) : f.score;
+            let score = (typeof f.cvss.score === 'string') ? parseFloat(f.cvss.score) : f.cvss.score;
             return score == 0;
         }
         return true;
-        let score = f.cvss ? f.cvss.baseMetricScore : parseFloat(f.cvss.baseMetricScore);
-        score = isNaN(score) ? 0 : score;
-        return score == 0;
     })
     return filtered;
 }
