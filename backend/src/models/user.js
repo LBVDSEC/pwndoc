@@ -548,6 +548,15 @@ UserSchema.statics.delete = async function (userId) {
     // The route passes req.params.id as a string.
     const userObjectId = new mongoose.Types.ObjectId(userId);
 
+    // Check existence first so nothing is reassigned for an unknown (or the placeholder) user
+    const target = await this.findOne({ _id: userObjectId, username: { $ne: "deleteduser" } });
+    if (!target) {
+        throw {
+            fn: "NotFound",
+            message: "User Id not found"
+        };
+    }
+
     const replacementUser = await this.findOneAndUpdate(
         { username: "deleteduser" },
         {

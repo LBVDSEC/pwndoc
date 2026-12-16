@@ -307,6 +307,38 @@ module.exports = function(request, app) {
         })
       })
 
+      // CUSTOM ADDITION: user deletion (reassigns references to the 'deleteduser' placeholder)
+      it('Delete user', async () => {
+        var auth = [`token=JWT ${userToken}`]
+        var tmpUser = {username: 'tobedeleted', password: 'Password1', firstname: 'Tmp', lastname: 'User', roles: ['user']}
+        var response = await request(app).post('/api/users').set('Cookie', auth).send(tmpUser)
+        expect(response.status).toBe(201)
+        var tmpId = (await User.findOne({username: 'tobedeleted'}))._id.toString()
+
+        response = await request(app).delete('/api/users/not-an-id').set('Cookie', auth)
+        expect(response.status).toBe(422)
+
+        var me = await request(app).get('/api/users/me').set('Cookie', auth)
+        var adminId = (await User.findOne({username: me.body.datas.username}))._id.toString()
+        response = await request(app).delete(`/api/users/${adminId}`).set('Cookie', auth)
+        expect(response.status).toBe(422)
+
+        response = await request(app).delete(`/api/users/${tmpId}`).set('Cookie', auth)
+        expect(response.status).toBe(200)
+        expect(await User.findById(tmpId)).toBeNull()
+
+        response = await request(app).delete(`/api/users/${tmpId}`).set('Cookie', auth)
+        expect(response.status).toBe(404)
+
+        var placeholder = await User.findOne({username: 'deleteduser'})
+        response = await request(app).delete(`/api/users/${placeholder._id}`).set('Cookie', auth)
+        expect(response.status).toBe(404)
+
+        response = await request(app).get('/api/users').set('Cookie', auth)
+        expect(response.body.datas.map(u => u.username)).not.toContain('deleteduser')
+        expect(response.body.datas.map(u => u.username)).not.toContain('tobedeleted')
+      })
+
       it('Prevents disabling the last enabled admin through single and bulk updates', async () => {
         var adminRequest = await request(app).get('/api/users/admin')
           .set('Cookie', [

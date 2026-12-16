@@ -352,9 +352,17 @@ module.exports = function(app) {
     // CUSTOM ADDITION
     // Delete any user (admin only). Replace user with 'deleted user'-user for traceability.
     app.delete("/api/users/:id", acl.hasPermission('users:delete'), function(req, res) {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            Response.BadParameters(res, 'Invalid user id')
+            return
+        }
+        if (String(req.params.id) === String(req.decodedToken.id)) {
+            Response.BadParameters(res, 'You cannot delete your own account')
+            return
+        }
         User.delete(req.params.id)
-        .then(msg => Response.Ok(res, 'Client deleted successfully'))
-            .catch(err => Response.Internal(res, err))
+        .then(msg => Response.Ok(res, 'User deleted successfully'))
+        .catch(err => Response.Internal(res, err))
     });
     // END CUSTOM ADDITION
 
