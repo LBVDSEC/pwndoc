@@ -347,6 +347,25 @@ module.exports = function(request, app) {
         expect(response.body.datas.map(u => u.username)).not.toContain('tobedeleted')
       })
 
+      // CUSTOM ADDITION: placeholder must stay valid for backup restore
+      it('Keeps the deleteduser placeholder schema-valid and repairs legacy placeholders', async () => {
+        var placeholder = await User.findOne({username: 'deleteduser'})
+        expect(placeholder.enabled).toBe(false)
+        expect(placeholder.roles).toEqual(['user'])
+        await expect(placeholder.validate()).resolves.toBeUndefined()
+
+        // Simulate a placeholder created by the old code (no password/roles/enabled)
+        await User.collection.updateOne({_id: placeholder._id}, {$unset: {password: '', roles: '', enabled: ''}})
+        await require('../src/migrations/20261216-deleteduser-placeholder').up()
+        var repaired = await User.findById(placeholder._id)
+        expect(repaired.password).toBeTruthy()
+        expect(repaired.enabled).toBe(false)
+        await expect(repaired.validate()).resolves.toBeUndefined()
+
+        var response = await request(app).post('/api/users/token').send({username: 'deleteduser', password: 'anything'})
+        expect(response.status).not.toBe(200)
+      })
+
       it('Prevents disabling the last enabled admin through single and bulk updates', async () => {
         var adminRequest = await request(app).get('/api/users/admin')
           .set('Cookie', [

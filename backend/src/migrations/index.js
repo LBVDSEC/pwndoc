@@ -1,5 +1,6 @@
 const migrations = [
-    require('./20260617-user-roles-array')
+    require('./20260617-user-roles-array'),
+    require('./20261216-deleteduser-placeholder')  // CUSTOM ADDITION
 ]
 
 exports.run = async function() {

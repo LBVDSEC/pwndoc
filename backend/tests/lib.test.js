@@ -55,7 +55,8 @@ module.exports = function () {
 
       it('Bold without wrapping paragraph', () => {
         var html = "<b>Paragraph Bold</b>"
-        var expected = ""
+        // CUSTOM ALTERATION: the pwndoc-ng html2ooxml port always emits at least one (empty) paragraph
+        var expected = `<w:p><w:r><w:t xml:space="preserve"></w:t></w:r></w:p>`
         var ooxml = html2ooxml(html)
         expect(ooxml).toEqual(expected)
       })

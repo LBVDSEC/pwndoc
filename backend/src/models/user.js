@@ -543,6 +543,20 @@ UserSchema.methods.getToken = function (userAgent) {
 }
 
 // CUSTOM ADDITION: Delete user
+// The placeholder must pass schema validation (backup restore validates every user),
+// so it gets an unusable random password and is disabled with the default 'user' role (restore re-applies that default anyway).
+function deletedUserPlaceholder() {
+    return {
+        username: "deleteduser",
+        firstname: "Deleted",
+        lastname: "User",
+        password: bcrypt.hashSync(require('crypto').randomBytes(32).toString('hex'), 10),
+        roles: ["user"],
+        enabled: false
+    };
+}
+UserSchema.statics.deletedUserPlaceholder = deletedUserPlaceholder;
+
 UserSchema.statics.delete = async function (userId) {
     // Cast once so arrayFilters (not auto-cast like query filters) compare ObjectId to ObjectId.
     // The route passes req.params.id as a string.
@@ -559,13 +573,7 @@ UserSchema.statics.delete = async function (userId) {
 
     const replacementUser = await this.findOneAndUpdate(
         { username: "deleteduser" },
-        {
-            $setOnInsert: {
-                username: "deleteduser",
-                firstname: "Deleted",
-                lastname: "User"
-            }
-        },
+        { $setOnInsert: deletedUserPlaceholder() },
         {
             new: true,
             upsert: true
