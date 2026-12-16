@@ -287,9 +287,13 @@
                         </q-btn>
                     </template>
                     <template v-slot:control>
+                        <!-- BEGIN CUSTOM ADDITION: q-option-group with a non-array model (e.g. "" from an audit
+                             created without locale default) toggles every box and saves `true` instead of a list.
+                             checkboxValue() always hands it an array. END CUSTOM ADDITION -->
                         <q-option-group
                         type="checkbox"
-                        v-model="field.text"
+                        :model-value="checkboxValue(field)"
+                        @update:model-value="val => field.text = val"
                         :options="getOptionsGroup(field.customField.options)"
                         :disable="readonly"
                         :inline="field.customField.inline"
@@ -469,6 +473,12 @@ export default {
     },
 
     methods: {
+        // BEGIN CUSTOM ADDITION
+        checkboxValue: function(field) {
+            return Array.isArray(field.text) ? field.text : []
+        },
+        // END CUSTOM ADDITION
+
         isTextInCustomFields: function(field) {
             if (this.diff) {
                 return typeof this.diff.find(f => {
