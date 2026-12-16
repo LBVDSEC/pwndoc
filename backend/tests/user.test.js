@@ -330,6 +330,14 @@ module.exports = function(request, app) {
         response = await request(app).delete(`/api/users/${tmpId}`).set('Cookie', auth)
         expect(response.status).toBe(404)
 
+        // An admin may delete another admin as long as an enabled admin remains
+        var tmpAdmin = {username: 'tmpadmin', password: 'Password1', firstname: 'Tmp', lastname: 'Admin', roles: ['admin']}
+        response = await request(app).post('/api/users').set('Cookie', auth).send(tmpAdmin)
+        expect(response.status).toBe(201)
+        var tmpAdminId = (await User.findOne({username: 'tmpadmin'}))._id.toString()
+        response = await request(app).delete(`/api/users/${tmpAdminId}`).set('Cookie', auth)
+        expect(response.status).toBe(200)
+
         var placeholder = await User.findOne({username: 'deleteduser'})
         response = await request(app).delete(`/api/users/${placeholder._id}`).set('Cookie', auth)
         expect(response.status).toBe(404)
