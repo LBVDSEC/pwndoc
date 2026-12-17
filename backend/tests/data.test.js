@@ -412,10 +412,10 @@ module.exports = function(request, app) {
 
       it('Get audit types', async () => {
         const expected = [
-          {_id: expect.anything(), "hidden": ["network"], "name": "Retest", "sections": [], "templates": [{}], "stage": "retest"},
-          {_id: expect.anything(), "hidden": ["network"], "name": "Multi", "sections": [], "templates": [{}], "stage": "multi"},
-          {_id: expect.anything(), "hidden": [], "name": "Wifi", "sections": [], "templates": [{}], "stage": "default"},
-          {_id: expect.anything(), "hidden": [], "name": "Web", "sections": [], "templates": [{}], "stage": "default"}
+          {_id: expect.anything(), "hidden": ["network"], "name": "Retest", "sections": [], "templates": [{}], "alttemplates": [], "stage": "retest"},
+          {_id: expect.anything(), "hidden": ["network"], "name": "Multi", "sections": [], "templates": [{}], "alttemplates": [], "stage": "multi"},
+          {_id: expect.anything(), "hidden": [], "name": "Wifi", "sections": [], "templates": [{}], "alttemplates": [], "stage": "default"},
+          {_id: expect.anything(), "hidden": [], "name": "Web", "sections": [], "templates": [{}], "alttemplates": [], "stage": "default"}
         ]
         var response = await request(app).get('/api/data/audit-types')
           .set('Cookie', [

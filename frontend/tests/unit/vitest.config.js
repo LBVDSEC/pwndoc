@@ -50,7 +50,7 @@ export default defineConfig({
     environment: 'jsdom',
     fileParallelism: false,
     include: ['./tests/unit/tests/**/*.test.js'],
-    setupFiles: ['./tests/unit/setup.js'],
+    setupFiles: ['./tests/unit/setup-webstorage.js', './tests/unit/setup.js'],
     exclude: ['tests/e2e/**', 'node_modules/**'],
     coverage: {
       provider: 'v8',

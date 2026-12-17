@@ -7,7 +7,7 @@ module.exports = function(app, io) {
     var _ = require('lodash');
     var utils = require('../lib/utils');
     var Settings = require('mongoose').model('Settings');
-    var translate = require('../translate');  // CUSTOM ADDITION
+    var { buildReportFilename } = require('../lib/custom/report-filename');  // CUSTOM ADDITION
 
     /* ### AUDITS LIST ### */
 
@@ -439,64 +439,41 @@ module.exports = function(app, io) {
         .catch(err => Response.Internal(res, err));
     });
 
+    // BEGIN CUSTOM ALTERATION: shared handler for the main report and the alt (management) report
+    function generateReport(req, res, alt) {
+        Audit.getAudit(acl.isAllowed(req.decodedToken.roles, 'audits:read-all'), req.params.auditId, req.decodedToken.id)
+        .then(async audit => {
+            var settings = await Settings.getAll();
+
+            if (settings.reviews.enabled && settings.reviews.public.mandatoryReview && audit.state !== 'APPROVED' && !settings.reviews.public.allowDraftExports) {
+                Response.Forbidden(res, "Audit was not approved therefore cannot be exported.");
+                return;
+            }
+
+            if (!(alt ? audit.alttemplate : audit.template))
+                throw ({fn: 'BadParameters', message: 'Template not defined'})
+
+            var reportDoc = await reportGenerator.generateDoc(audit, alt);
+            Response.SendFile(res, buildReportFilename(audit, alt), reportDoc);
+        })
+        .catch(err => {
+            if (err.code === "ENOENT")
+                Response.BadParameters(res, 'Template File not found')
+            else
+                Response.Internal(res, err)
+        });
+    }
+
     // Generate Report for specific audit
-    app.get("/api/audits/:auditId/generate", acl.hasPermission('audits:read'), function(req, res){
-        Audit.getAudit(acl.isAllowed(req.decodedToken.roles, 'audits:read-all'), req.params.auditId, req.decodedToken.id)
-        .then(async audit => {
-            var settings = await Settings.getAll();
-
-            if (settings.reviews.enabled && settings.reviews.public.mandatoryReview && audit.state !== 'APPROVED') {
-                Response.Forbidden(res, "Audit was not approved therefore cannot be exported.");
-                return;
-            }
-
-            if (!audit.template)
-                throw ({fn: 'BadParameters', message: 'Template not defined'})
-
-            var reportDoc = await reportGenerator.generateDoc(audit);
-
-            // BEGIN CUSTOM ALTERATION
-            var audit_name = `${translate.translate('auditBaseName', locale=audit.locale)}-${('shortName' in audit.company && audit.company.shortName != undefined) ? audit.company.shortName : audit.company.name}-${new Date(audit.date_start).getFullYear().toString().slice(-2)}.${audit.customFields.find((e) => e.customField.label == 'Projectnummer').text}-v0.1`.replace(/[\\\/:*?"<>|]/g, "");
-            Response.SendFile(res, `${audit_name}.${audit.template.ext || 'docx'}`, reportDoc);
-            // END CUSTOM ALTERATION
-        })
-        .catch(err => {
-            if (err.code === "ENOENT")
-                Response.BadParameters(res, 'Template File not found')
-            else
-                Response.Internal(res, err)
-        });
+    app.get("/api/audits/:auditId/generate", acl.hasPermission('audits:read'), function(req, res) {
+        generateReport(req, res, false)
     });
 
-    // BEGIN CUSTOM ADDITION
-    // TODO: Merge this in a neater way with the function above, to prevent code repetition and improve future compatability
-    // Generate Alt Report for specific audit
-    app.get("/api/audits/:auditId/generatealt", acl.hasPermission('audits:read'), function(req, res){
-        Audit.getAudit(acl.isAllowed(req.decodedToken.roles, 'audits:read-all'), req.params.auditId, req.decodedToken.id)
-        .then(async audit => {
-            var settings = await Settings.getAll();
-
-            if (settings.reviews.enabled && settings.reviews.public.mandatoryReview && audit.state !== 'APPROVED') {
-                Response.Forbidden(res, "Audit was not approved therefore cannot be exported.");
-                return;
-            }
-
-            if (!audit.alttemplate)
-                throw ({fn: 'BadParameters', message: 'Template not defined'})
-
-            var reportDoc = await reportGenerator.generateDoc(audit, true);
-
-            var audit_name = `${translate.translate('auditAltBaseName', locale=audit.language)}-${('shortName' in audit.company && audit.company.shortName != undefined) ? audit.company.shortName : audit.company.name}-${new Date(audit.date_start).getFullYear().toString().slice(-2)}.${audit.customFields.find((e) => e.customField.label == 'Projectnummer').text}-v0.1`.replace(/[\\\/:*?"<>|]/g, "");
-            Response.SendFile(res, `${audit_name}.${audit.template.ext || 'docx'}`, reportDoc);
-        })
-        .catch(err => {
-            if (err.code === "ENOENT")
-                Response.BadParameters(res, 'Template File not found')
-            else
-                Response.Internal(res, err)
-        });
+    // Generate Alt Report (management letter) for specific audit
+    app.get("/api/audits/:auditId/generatealt", acl.hasPermission('audits:read'), function(req, res) {
+        generateReport(req, res, true)
     });
-    // END CUSTOM ADDITION
+    // END CUSTOM ALTERATION
 
     // Update sort options of an audit
     app.put("/api/audits/:auditId/sortfindings", acl.hasPermission('audits:update'), async function(req, res) {
@@ -688,8 +665,8 @@ module.exports = function(app, io) {
             return;
         }
 
-        if (!req.body.fieldName || !req.body.authorId) {
-            Response.BadParameters(res, 'Missing some required parameters: fieldName, authorId');
+        if (!req.body.fieldName) {
+            Response.BadParameters(res, 'Missing some required parameters: fieldName');
             return;
         }
 
@@ -698,7 +675,7 @@ module.exports = function(app, io) {
         if (req.body.findingId) comment.findingId = req.body.findingId;
         if (req.body.sectionId) comment.sectionId = req.body.sectionId;
         comment.fieldName = req.body.fieldName;
-        comment.author = req.body.authorId;
+        comment.author = req.decodedToken.id;
         comment.text = (req.body.text) ? req.body.text : '';
 
         // Optional parameters

@@ -352,9 +352,26 @@ module.exports = function(app) {
     // CUSTOM ADDITION
     // Delete any user (admin only). Replace user with 'deleted user'-user for traceability.
     app.delete("/api/users/:id", acl.hasPermission('users:delete'), function(req, res) {
-        User.delete(req.params.id)
-        .then(msg => Response.Ok(res, 'Client deleted successfully'))
-            .catch(err => Response.Internal(res, err))
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            Response.BadParameters(res, 'Invalid user id')
+            return
+        }
+        if (String(req.params.id) === String(req.decodedToken.id)) {
+            Response.BadParameters(res, 'You cannot delete your own account')
+            return
+        }
+        User.findById(req.params.id).select('roles').lean()
+        .then(async target => {
+            if (target && (target.roles || []).includes('admin')) {
+                // Only admins may delete admins, and at least one enabled admin must remain
+                if (!(req.decodedToken.roles || []).includes('admin'))
+                    throw({fn: 'Forbidden', message: 'Only admins can delete admin accounts'})
+                await assertEnabledAdminRemains([req.params.id])
+            }
+            await User.delete(req.params.id)
+            Response.Ok(res, 'User deleted successfully')
+        })
+        .catch(err => Response.Internal(res, err))
     });
     // END CUSTOM ADDITION
 

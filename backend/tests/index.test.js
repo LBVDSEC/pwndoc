@@ -41,6 +41,8 @@ require('./ai-integration.test')(request, app)
 require('./ai-provider-test.test')(request, app)
 require('./test-utils.test')(request, app)
 require('./lib.test')()
+require('./docx-watermark.test')()
+require('./report-filename.test')()  // CUSTOM ADDITION
 require('./settings-secrets.test')()
 require('./ai-redaction-guidelines.test')()
 require('./ai-qa-instructions.test')()

@@ -89,7 +89,8 @@ const catalog = [
         permissions: [
             {scope: 'users:create', core: false},
             {scope: 'users:read', core: true},
-            {scope: 'users:update', core: false}
+            {scope: 'users:update', core: false},
+            {scope: 'users:delete', core: false}
         ]
     },
     {

@@ -478,7 +478,9 @@ describe('Findings Add Page', () => {
         cvssv3: 'CVSS:3.1/AV:N',
         cvssv4: '',
         category: 'Web',
-        customFields: []
+        customFields: [],
+        parentId: 'vuln1',  // CUSTOM ADDITION
+        parentStatus: undefined  // CUSTOM ADDITION
       })
     })
 

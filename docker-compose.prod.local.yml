@@ -1,9 +1,21 @@
 services:
+  # BEGIN CUSTOM ADDITION: named volumes so data survives `down`/rebuilds
+  mongodb:
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+  # END CUSTOM ADDITION
+
   pwndoc-backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     image: pwndoc/backend:prod-local
+    # BEGIN CUSTOM ADDITION
+    volumes:
+      - report-templates:/app/report-templates
+      - backups:/app/backup
+    # END CUSTOM ADDITION
 
   pwndoc-frontend:
     build:
@@ -18,3 +30,11 @@ services:
     build:
       context: ./languagetool/
       dockerfile: Dockerfile
+
+# BEGIN CUSTOM ADDITION
+volumes:
+  mongo-data:
+  mongo-config:
+  report-templates:
+  backups:
+# END CUSTOM ADDITION

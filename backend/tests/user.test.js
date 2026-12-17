@@ -307,6 +307,65 @@ module.exports = function(request, app) {
         })
       })
 
+      // CUSTOM ADDITION: user deletion (reassigns references to the 'deleteduser' placeholder)
+      it('Delete user', async () => {
+        var auth = [`token=JWT ${userToken}`]
+        var tmpUser = {username: 'tobedeleted', password: 'Password1', firstname: 'Tmp', lastname: 'User', roles: ['user']}
+        var response = await request(app).post('/api/users').set('Cookie', auth).send(tmpUser)
+        expect(response.status).toBe(201)
+        var tmpId = (await User.findOne({username: 'tobedeleted'}))._id.toString()
+
+        response = await request(app).delete('/api/users/not-an-id').set('Cookie', auth)
+        expect(response.status).toBe(422)
+
+        var me = await request(app).get('/api/users/me').set('Cookie', auth)
+        var adminId = (await User.findOne({username: me.body.datas.username}))._id.toString()
+        response = await request(app).delete(`/api/users/${adminId}`).set('Cookie', auth)
+        expect(response.status).toBe(422)
+
+        response = await request(app).delete(`/api/users/${tmpId}`).set('Cookie', auth)
+        expect(response.status).toBe(200)
+        expect(await User.findById(tmpId)).toBeNull()
+
+        response = await request(app).delete(`/api/users/${tmpId}`).set('Cookie', auth)
+        expect(response.status).toBe(404)
+
+        // An admin may delete another admin as long as an enabled admin remains
+        var tmpAdmin = {username: 'tmpadmin', password: 'Password1', firstname: 'Tmp', lastname: 'Admin', roles: ['admin']}
+        response = await request(app).post('/api/users').set('Cookie', auth).send(tmpAdmin)
+        expect(response.status).toBe(201)
+        var tmpAdminId = (await User.findOne({username: 'tmpadmin'}))._id.toString()
+        response = await request(app).delete(`/api/users/${tmpAdminId}`).set('Cookie', auth)
+        expect(response.status).toBe(200)
+
+        var placeholder = await User.findOne({username: 'deleteduser'})
+        response = await request(app).delete(`/api/users/${placeholder._id}`).set('Cookie', auth)
+        expect(response.status).toBe(404)
+
+        response = await request(app).get('/api/users').set('Cookie', auth)
+        expect(response.body.datas.map(u => u.username)).not.toContain('deleteduser')
+        expect(response.body.datas.map(u => u.username)).not.toContain('tobedeleted')
+      })
+
+      // CUSTOM ADDITION: placeholder must stay valid for backup restore
+      it('Keeps the deleteduser placeholder schema-valid and repairs legacy placeholders', async () => {
+        var placeholder = await User.findOne({username: 'deleteduser'})
+        expect(placeholder.enabled).toBe(false)
+        expect(placeholder.roles).toEqual(['user'])
+        await expect(placeholder.validate()).resolves.toBeUndefined()
+
+        // Simulate a placeholder created by the old code (no password/roles/enabled)
+        await User.collection.updateOne({_id: placeholder._id}, {$unset: {password: '', roles: '', enabled: ''}})
+        await require('../src/migrations/20261216-deleteduser-placeholder').up()
+        var repaired = await User.findById(placeholder._id)
+        expect(repaired.password).toBeTruthy()
+        expect(repaired.enabled).toBe(false)
+        await expect(repaired.validate()).resolves.toBeUndefined()
+
+        var response = await request(app).post('/api/users/token').send({username: 'deleteduser', password: 'anything'})
+        expect(response.status).not.toBe(200)
+      })
+
       it('Prevents disabling the last enabled admin through single and bulk updates', async () => {
         var adminRequest = await request(app).get('/api/users/admin')
           .set('Cookie', [

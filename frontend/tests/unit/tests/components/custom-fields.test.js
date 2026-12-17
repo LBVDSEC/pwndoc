@@ -434,6 +434,47 @@ describe('CustomFields Component', () => {
       expect(wrapper.exists()).toBe(true)
     })
 
+    it('should hand the checkbox group an array even when the stored value is not one', async () => {
+      const checkboxField = (text) => makeField({
+        customField: {
+          _id: 'cf1',
+          label: 'Intrusief',
+          fieldType: 'checkbox',
+          options: [
+            { locale: 'en-US', value: 'Intern' },
+            { locale: 'en-US', value: 'Extern' }
+          ],
+          required: false
+        },
+        text
+      })
+      const stubs = {
+        'q-field': { template: '<div><slot name="control" /></div>' },
+        'q-option-group': {
+          name: 'QOptionGroup',
+          props: ['modelValue', 'options', 'type', 'disable', 'inline'],
+          emits: ['update:modelValue'],
+          template: '<div class="option-group-stub" />'
+        }
+      }
+      const mountWith = (field) => createTestWrapper(CustomFields, {
+        props: { modelValue: [field], locale: 'en-US' },
+        global: { stubs }
+      })
+      expect(mountWith(checkboxField(true)).vm.checkboxValue({ text: true })).toEqual([])
+      for (const bad of ['', true, undefined, null]) {
+        const field = checkboxField(bad)
+        if (bad === undefined) field.text = undefined
+        const wrapper = mountWith(field)
+        const group = wrapper.findComponent({ name: 'QOptionGroup' })
+        expect(group.props('modelValue')).toEqual([])
+        await group.vm.$emit('update:modelValue', ['Extern'])
+        expect(field.text).toEqual(['Extern'])
+      }
+      const ok = checkboxField(['Intern', 'Extern'])
+      expect(mountWith(ok).findComponent({ name: 'QOptionGroup' }).props('modelValue')).toEqual(['Intern', 'Extern'])
+    })
+
     it('should render radio field type', () => {
       const field = makeField({
         customField: {
