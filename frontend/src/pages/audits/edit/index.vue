@@ -372,6 +372,21 @@
 							</template>
 						</div>
 					</q-list>
+					<!-- BEGIN CUSTOM ADDITION: Werkinstructies -->
+					<q-list v-if="audit.type !== 'retest'">
+						<q-item data-testid="menu-work-instructions" :to="'/audits/'+auditId+'/work-instructions'">
+							<q-item-section avatar>
+								<q-icon name="checklist"></q-icon>
+							</q-item-section>
+							<q-item-section>
+								<span>{{$t('workInstructions')}}</span>
+							</q-item-section>
+							<q-item-section side v-if="workInstructionProgress.total > 0">
+								<span class="text-caption">{{workInstructionProgress.checked}}/{{workInstructionProgress.total}}</span>
+							</q-item-section>
+						</q-item>
+					</q-list>
+					<!-- END CUSTOM ADDITION -->
 				</q-list>
 			</template>
 			<template v-slot:after>
@@ -431,6 +446,7 @@ import DraftRecoveryService from '@/services/draft-recovery';
 import Utils from '@/services/utils';
 
 import { $t } from '@/boot/i18n';
+import { countChecked } from './work-instructions/helpers'; // CUSTOM ADDITION
 
 import { Cvss4P0 } from 'ae-cvss-calculator'
 import { Cvss3P1 } from 'ae-cvss-calculator'
@@ -698,6 +714,12 @@ export default {
 			return DraftRecoveryService.state.revision
 		},
 
+		// BEGIN CUSTOM ADDITION
+		workInstructionProgress: function() {
+			return countChecked(this.audit.workInstructions)
+		},
+		// END CUSTOM ADDITION
+
 		hasDraftForGeneral: function() {
 			return this.hasDraft('audit-general', this.auditId)
 		},
@@ -815,6 +837,8 @@ export default {
 			else if (currentRoute.name && currentRoute.name === 'addAudits')
 				return {menu: 'addAudits', room: this.auditId}
 			
+			else if (currentRoute.name && currentRoute.name === 'workInstructions') // CUSTOM ADDITION
+				return {menu: 'workInstructions', room: this.auditId}
 			return {menu: 'undefined', room: this.auditId}
 		},
 
