@@ -1,4 +1,4 @@
-# Migratie naar named volumes (pwndocnew)
+# Migratie naar named volumes (productieserver)
 
 Eenmalige migratie. Vóór deze wijziging stonden de database in een anoniem Docker-volume
 en de rapporttemplates en backups alleen in de backend-container. Een `docker compose down`
@@ -6,7 +6,7 @@ of een rebuild kon die data (ogenschijnlijk) laten verdwijnen. `docker-compose.p
 gebruikt nu named volumes: `pwndoc_mongo-data`, `pwndoc_mongo-config`,
 `pwndoc_report-templates` en `pwndoc_backups`.
 
-Alle commando's als root op `pwndocnew.lbvd.kantoor`, in `/root/pwndoc`.
+Alle commando's als root op de productieserver, in `/root/pwndoc`.
 Reken op ongeveer 15 minuten downtime; doe het buiten werktijd en meld het vooraf.
 
 ## 0. Voorbereiding
