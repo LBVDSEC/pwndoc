@@ -2,6 +2,7 @@ var fs = require('fs');
 var Docxtemplater = require('docxtemplater');
 var PizZip = require("pizzip");
 var reportFilters = require('./report-filters');
+var { restartOrderedListsInZip } = require('./custom/restart-numbering');  // CUSTOM ADDITION
 var reportFiltersCustom;
 // If the custom filters file is not found, fallback to empty filters
 try {
@@ -149,6 +150,7 @@ async function generateDoc(audit, altreport=false) {  // CUSTOM ADDITION: altrep
             throw error
         }
     }
+    restartOrderedListsInZip(doc.getZip());  // CUSTOM ADDITION: every ordered list restarts at 1
     var buf = doc.getZip().generate({type:"nodebuffer"});
 
     if (shouldApplyDraftWatermark(audit, settings)) {
