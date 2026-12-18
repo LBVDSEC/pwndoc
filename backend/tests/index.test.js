@@ -32,6 +32,7 @@ require('./settings.test')(request, app)
 require('./vulnerability.test')(request, app)
 require('./audit.test')(request, app)
 require('./audit-advanced.test')(request, app)
+require('./work-instruction.test')(request, app)  // CUSTOM ADDITION
 require('./images.test')(request, app)
 require('./backup.test')(request, app)
 require('./cvss.test')(request, app)
@@ -45,6 +46,8 @@ require('./docx-watermark.test')()
 require('./report-filename.test')()  // CUSTOM ADDITION
 require('./report-filters-custom.test')()  // CUSTOM ADDITION
 require('./restart-numbering.test')()  // CUSTOM ADDITION
+require('./work-instruction-parser.test')()  // CUSTOM ADDITION
+require('./work-instruction-pdf.test')()  // CUSTOM ADDITION
 require('./settings-secrets.test')()
 require('./ai-redaction-guidelines.test')()
 require('./ai-qa-instructions.test')()

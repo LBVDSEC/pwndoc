@@ -102,6 +102,25 @@ var AuditSchema = new Schema({
     type:               {type: String, enum: ['default', 'multi', 'retest'], default: 'default'},
     parentId:           {type: Schema.Types.ObjectId, ref: 'Audit'},
     comments:           [Comment],
+    // BEGIN CUSTOM ADDITION
+    workInstructions:   [{
+        workInstruction:    {type: Schema.Types.ObjectId, ref: 'WorkInstruction'},
+        name:               String,
+        title:              String,
+        sourceFilename:     String,
+        sourceUpdatedAt:    Date,
+        addedBy:            {type: Schema.Types.ObjectId, ref: 'User'},
+        addedAt:            Date,
+        nodes:              [{
+            type:       {type: String, enum: ['h1', 'h2', 'h3', 'item', 'text']},
+            text:       String,
+            depth:      Number,
+            checked:    Boolean,
+            checkedBy:  {type: Schema.Types.ObjectId, ref: 'User'},
+            checkedAt:  Date
+        }]
+    }],
+    // END CUSTOM ADDITION
     qaReport: {
         type: new Schema({
             fingerprint:    String,

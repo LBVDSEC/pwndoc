@@ -13,6 +13,9 @@
             </div>
         </q-tab>
         <q-tab name="custom-sections" :label="$t('customSections')" />
+        <!-- BEGIN CUSTOM ADDITION -->
+        <q-tab v-if="userStore.isAllowed('work-instructions:read')" name="work-instructions" :label="$t('workInstructions')" />
+        <!-- END CUSTOM ADDITION -->
     </q-tabs>
 
     <div class="row">
@@ -1520,6 +1523,11 @@
                     </q-card-section>
                 </q-card>
             </q-tab-panel>
+            <!-- BEGIN CUSTOM ADDITION -->
+            <q-tab-panel name="work-instructions">
+                <manage-work-instructions />
+            </q-tab-panel>
+            <!-- END CUSTOM ADDITION -->
         </q-tab-panels>
     </div>    
 </template>
