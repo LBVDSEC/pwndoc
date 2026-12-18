@@ -189,6 +189,7 @@ require('./routes/ai')(app, io);
 require('./routes/api-key')(app);
 // BEGIN CUSTOM ADDITION
 require('./routes/work-instruction')(app);
+require('./routes/audit-work-instructions')(app, io);
 // END CUSTOM ADDITION
 
 app.all(/(.*)/, function(req, res) {
