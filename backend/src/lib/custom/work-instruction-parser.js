@@ -67,7 +67,7 @@ function parseWorkInstruction(markdown, fallbackTitle) {
     if (itemCount === 0)
         throw badParameters('Work instruction contains no checklist items (- [ ] ...)')
 
-    return {title: title || fallbackTitle || 'Werkinstructie', nodes, itemCount}
+    return {title: title || fallbackTitle || 'Work instruction', nodes, itemCount}
 }
 
 module.exports = { parseWorkInstruction, inlineToText }

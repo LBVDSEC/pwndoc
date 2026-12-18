@@ -239,7 +239,7 @@ export default {
 				const link = document.createElement('a')
 				link.href = window.URL.createObjectURL(blob)
 				const disposition = response.headers['content-disposition'] || ''
-				link.download = disposition.split('"')[1] || 'werkinstructie.pdf'
+				link.download = disposition.split('"')[1] || 'work-instruction.pdf'
 				document.body.appendChild(link)
 				link.click()
 				link.remove()

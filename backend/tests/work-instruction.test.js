@@ -203,6 +203,7 @@ module.exports = function(request, app) {
       it('Rejects adding the same instruction twice or an unknown one', async () => {
         var r = await asAdmin(request(app).post(`/api/audits/${auditId}/work-instructions`)).send({workInstructionId: libA})
         expect(r.status).toBe(422)
+        expect(r.body.datas).toBe('This work instruction has already been added to the audit')
         r = await asAdmin(request(app).post(`/api/audits/${auditId}/work-instructions`)).send({workInstructionId: '000000000000000000000000'})
         expect(r.status).toBe(404)
       })
@@ -291,14 +292,14 @@ module.exports = function(request, app) {
         var r = await asAdmin(request(app).get(`/api/audits/${auditId}/work-instructions/${wiId}/pdf`)).buffer(true).parse(binaryParser)
         expect(r.status).toBe(200)
         expect(r.headers['content-type']).toMatch(/^application\/pdf/)
-        expect(r.headers['content-disposition']).toMatch(/attachment; filename="werkinstructie-audit-demo-\d{4}-\d{2}-\d{2}\.pdf"/)
+        expect(r.headers['content-disposition']).toMatch(/attachment; filename="work-instruction-audit-demo-\d{4}-\d{2}-\d{2}\.pdf"/)
         const me = (await asAdmin(request(app).get('/api/users/me'))).body.datas
         const pdf = r.body.toString('latin1')
         expect(pdf.startsWith('%PDF-1.4')).toBe(true)
-        expect(pdf).toContain(`(Uitgevoerd door: ${me.firstname} ${me.lastname})`)
-        expect(pdf).toContain('(Bedrijf: Acme)')
+        expect(pdf).toContain(`(Performed by: ${me.firstname} ${me.lastname})`)
+        expect(pdf).toContain('(Company: Acme)')
         expect(pdf).toContain('(Audit: WI Audit)')
-        expect(pdf).toContain('(Afgevinkt: 2 van 2)')
+        expect(pdf).toContain('(Checked: 2 of 2)')
       })
 
       it('Marks an instruction as outdated when the library changes, without touching the snapshot', async () => {
@@ -342,6 +343,7 @@ module.exports = function(request, app) {
         expect(r.body.datas.workInstructions || []).toHaveLength(0)
         r = await asAdmin(request(app).post(`/api/audits/${retestId}/work-instructions`)).send({workInstructionId: libB})
         expect(r.status).toBe(422)
+        expect(r.body.datas).toBe('A retest has no work instructions')
         await asAdmin(request(app).delete(`/api/audits/${retestId}`))
       })
 

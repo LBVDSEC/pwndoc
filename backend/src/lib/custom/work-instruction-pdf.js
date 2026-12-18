@@ -113,7 +113,7 @@ function pdfFilename(name, date) {
     const p = amsterdamParts(date)
     const slug = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    return `werkinstructie-${slug ? slug + '-' : ''}${p.year}-${p.month}-${p.day}.pdf`
+    return `work-instruction-${slug ? slug + '-' : ''}${p.year}-${p.month}-${p.day}.pdf`
 }
 
 const fmt = (n) => (Math.round(n * 100) / 100).toString()
@@ -167,15 +167,15 @@ function buildWorkInstructionPdf({title, sourceFilename, auditName, companyName,
     const checkedCount = items.filter(n => n.checked).length
     const layout = new Layout()
 
-    layout.paragraph(`Werkinstructie: ${title || ''}`, {size: 16, bold: true})
+    layout.paragraph(`Work instruction: ${title || ''}`, {size: 16, bold: true})
     layout.y -= 4
     const meta = [
-        sourceFilename ? `Bron: ${sourceFilename}` : null,
+        sourceFilename ? `Source: ${sourceFilename}` : null,
         `Audit: ${auditName || ''}`,
-        companyName ? `Bedrijf: ${companyName}` : null,
-        `Datum: ${dateText}`,
-        `Uitgevoerd door: ${userName || ''}`,
-        `Afgevinkt: ${checkedCount} van ${items.length}`
+        companyName ? `Company: ${companyName}` : null,
+        `Date: ${dateText}`,
+        `Performed by: ${userName || ''}`,
+        `Checked: ${checkedCount} of ${items.length}`
     ].filter(Boolean)
     meta.forEach(line => layout.paragraph(line, {size: 10}))
     layout.rule()
@@ -201,7 +201,7 @@ function buildWorkInstructionPdf({title, sourceFilename, auditName, companyName,
     const total = layout.pages.length
     const footerTitle = wrapText(toWinAnsi(title || ''), 8, USABLE_WIDTH - 90)[0]
     layout.pages.forEach((ops, i) => {
-        const pageLabel = toWinAnsi(`Pagina ${i + 1} van ${total}`)
+        const pageLabel = toWinAnsi(`Page ${i + 1} of ${total}`)
         ops.push(`0.45 g`)
         ops.push(`BT /F1 8 Tf ${MARGIN} 30 Td (${escapePdf(footerTitle)}) Tj ET`)
         ops.push(`BT /F1 8 Tf ${fmt(PAGE_W - MARGIN - measure(pageLabel, 8))} 30 Td (${escapePdf(pageLabel)}) Tj ET`)
