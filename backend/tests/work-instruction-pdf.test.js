@@ -42,21 +42,21 @@ module.exports = function() {
       }
     })
 
-    it('Contains the header fields in Dutch', () => {
+    it('Contains the header fields in English', () => {
       const s = pdf()
-      expect(s).toContain('(Datum: 18-12-2026)')
-      expect(s).toContain('(Uitgevoerd door: Jan Tester)')
-      expect(s).toContain('(Bedrijf: Acme)')
+      expect(s).toContain('(Date: 18-12-2026)')
+      expect(s).toContain('(Performed by: Jan Tester)')
+      expect(s).toContain('(Company: Acme)')
       expect(s).toContain('(Audit: Audit 1)')
-      expect(s).toContain('(Bron: demo.md)')
-      expect(s).toContain('(Afgevinkt: 1 van 2)')
+      expect(s).toContain('(Source: demo.md)')
+      expect(s).toContain('(Checked: 1 of 2)')
       expect(s).toContain('(First question)')
       expect(s).toContain('(Note)')
     })
 
     it('Leaves out the company line when there is no company', () => {
-      expect(pdf({companyName: ''})).not.toContain('Bedrijf:')
-      expect(pdf({companyName: undefined})).not.toContain('Bedrijf:')
+      expect(pdf({companyName: ''})).not.toContain('Company:')
+      expect(pdf({companyName: undefined})).not.toContain('Company:')
     })
 
     it('Escapes PDF string delimiters', () => {
@@ -82,9 +82,9 @@ module.exports = function() {
       const s = pdf({nodes})
       const pages = (s.match(/\/Type \/Page\b(?!s)/g) || []).length
       expect(pages).toBeGreaterThan(1)
-      expect(s).toContain(`(Pagina ${pages} van ${pages})`)
-      expect(s).toContain(`(Pagina 1 van ${pages})`)
-      expect(s).toContain('(Afgevinkt: 150 van 300)')
+      expect(s).toContain(`(Page ${pages} of ${pages})`)
+      expect(s).toContain(`(Page 1 of ${pages})`)
+      expect(s).toContain('(Checked: 150 of 300)')
     })
 
     it('Wraps long words and sentences within the usable width', () => {
@@ -104,9 +104,9 @@ module.exports = function() {
     })
 
     it('Builds a safe file name without spaces or special characters', () => {
-      expect(pdfFilename('Demo Instruction (v2)', new Date('2026-12-18T10:00:00Z'))).toBe('werkinstructie-demo-instruction-v2-2026-12-18.pdf')
-      expect(pdfFilename('1.4 - Work Instruction Laptop', new Date('2026-12-18T10:00:00Z'))).toBe('werkinstructie-1-4-work-instruction-laptop-2026-12-18.pdf')
-      expect(pdfFilename('', new Date('2026-12-18T10:00:00Z'))).toBe('werkinstructie-2026-12-18.pdf')
+      expect(pdfFilename('Demo Instruction (v2)', new Date('2026-12-18T10:00:00Z'))).toBe('work-instruction-demo-instruction-v2-2026-12-18.pdf')
+      expect(pdfFilename('1.4 - Work Instruction Laptop', new Date('2026-12-18T10:00:00Z'))).toBe('work-instruction-1-4-work-instruction-laptop-2026-12-18.pdf')
+      expect(pdfFilename('', new Date('2026-12-18T10:00:00Z'))).toBe('work-instruction-2026-12-18.pdf')
     })
   })
 }

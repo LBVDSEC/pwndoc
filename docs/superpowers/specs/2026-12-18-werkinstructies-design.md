@@ -14,7 +14,7 @@ LBVD moet voor het **CCV-keurmerk Pentesten** kunnen aantonen wat er per opdrach
 - **Alles in één keer afvinken**: per instructie, en met één knop voor alle instructies in de audit.
 - **Live bijwerken**: vinkt een collega iets aan, dan zie je het meteen, zonder herladen.
 - Per vinkje wordt opgeslagen wie het aanzette en wanneer. Dat staat als tooltip op het scherm, **niet** in de PDF.
-- Knop per instructie: **PDF genereren**. Daarin: titel, bronbestand, auditnaam, bedrijfsnaam, datum van vandaag, "Uitgevoerd door: <voornaam achternaam van de ingelogde gebruiker>", teller "Afgevinkt: x van y", en dan per hoofdstuk de vragen met een aangevinkt of leeg vakje.
+- Knop per instructie: **PDF genereren**. Daarin: titel, bronbestand, auditnaam, bedrijfsnaam, datum van vandaag, "Performed by: <voornaam achternaam van de ingelogde gebruiker>", teller "Checked: x of y", en dan per hoofdstuk de vragen met een aangevinkt of leeg vakje.
 
 ## Niet-doelen
 
@@ -127,7 +127,7 @@ Routes (in een eigen bestand `backend/src/routes/audit-work-instructions.js`):
 - Alles voor de hele audit: `PUT /api/audits/:auditId/work-instructions/items` `{checked: bool}` (`audits:update`) zet in één atomische update alle items van alle instructies van de audit, met dezelfde checkedBy- en checkedAt-regels.
 - **Live:** na elke schrijvende route (toevoegen, verwijderen, afvinken) stuurt de backend via de bestaande socket.io-room van de audit (`io.to(auditId)`) een event `work-instructions:updated` met `{workInstructions}` (de volledige, bijgewerkte lijst), plus het bestaande `updateAudit`, zodat de teller in het menu ververst. De route-module krijgt daarvoor `io` mee, zoals `routes/audit.js`.
 - "Alles in dit hoofdstuk" en "alles" binnen één instructie worden **in de frontend** omgezet naar de lijst item-ids. Een hoofdstuk loopt tot de volgende heading van hetzelfde of een hoger niveau. Daarna volgt dezelfde PUT.
-- Een audit van het type `retest` krijgt geen werkinstructies: POST geeft `BadParameters` ("Een hertest heeft geen werkinstructies"). `createRetest` blijft ongewijzigd en neemt dus niets over.
+- Een audit van het type `retest` krijgt geen werkinstructies: POST geeft `BadParameters` ("A retest has no work instructions"). `createRetest` blijft ongewijzigd en neemt dus niets over.
 - **Nieuwere versie:** GET levert per instructie `outdated: true` als de bibliotheekinstructie nog bestaat en `updatedAt > sourceUpdatedAt`. De frontend toont dan een badge "Nieuwere versie beschikbaar". Overstappen gaat door te verwijderen en opnieuw toe te voegen; de vinkjes ben je dan kwijt. Er komt geen bijwerkknop (besluit van de gebruiker).
 - `GET /api/audits/:id` levert `workInstructions` gewoon mee. Dat is klein, en het menu kan zo de teller tonen.
 
@@ -137,12 +137,12 @@ Routes (in een eigen bestand `backend/src/routes/audit-work-instructions.js`):
 
 - Een zelfgeschreven PDF 1.4: A4 staand, standaardfonts Helvetica en Helvetica-Bold (WinAnsiEncoding, niets ingebed). De tekst wordt naar WinAnsi (cp1252) omgezet. Tekens die daar niet in zitten worden vervangen: `✓`→`v`, `→`→`->`, `≥`→`>=`, en de rest wordt `?`. Escapen van `\ ( )`.
 - Regels afbreken op woordgrenzen met de Helvetica-breedtetabel (AFM-breedtes voor cp1252 32–255, als constante in het bestand). Een te lang woord, zoals een URL, wordt hard afgebroken.
-- Kop alleen op pagina 1: titel (bold, groot), "Bron: <bestand>", "Audit: <naam>", "Bedrijf: <naam>" (weggelaten als die er niet is), "Datum: dd-mm-jjjj", "Uitgevoerd door: <naam>", "Afgevinkt: x van y". Daaronder een lijn.
+- Kop alleen op pagina 1: titel (bold, groot), "Work instruction: <titel>", "Source: <bestand>", "Audit: <naam>", "Company: <naam>" (weggelaten als die er niet is), "Date: dd-mm-jjjj", "Performed by: <naam>", "Checked: x of y". Daaronder een lijn.
 - Body: h1 = bold 13pt, h2 = bold 11pt, h3 = bold 10pt, items = 10pt met een vierkant vakje (getekend met `re`) en bij aangevinkt een vinkje (twee lijnen) erin. Inspringing per `depth`. Text-nodes zonder vakje.
-- Paginering: automatisch nieuwe pagina's. Een heading komt nooit als laatste regel onderaan een pagina te staan. Voettekst op elke pagina: "Pagina n van N" en de titel.
-- Labels in het Nederlands. Datum: vandaag in Europe/Amsterdam (`Intl.DateTimeFormat('nl-NL', {timeZone:'Europe/Amsterdam'})`), dus niet de serverdatum in UTC.
+- Paginering: automatisch nieuwe pagina's. Een heading komt nooit als laatste regel onderaan een pagina te staan. Voettekst op elke pagina: "Page n of N" en de titel.
+- Labels in het Engels (besluit van de gebruiker: werkinstructies geheel in het Engels). Datum: vandaag in Europe/Amsterdam (`Intl.DateTimeFormat('nl-NL', {timeZone:'Europe/Amsterdam'})`), dus niet de serverdatum in UTC.
 - Gebruikersnaam: `firstname lastname` uit de user (via `req.decodedToken.id`; de token bevat die velden ook).
-- Response: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="werkinstructie-<slug van naam>-<jjjj-mm-dd>.pdf"`. Geen klantnaam in de bestandsnaam: alleen in de inhoud.
+- Response: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="work-instruction-<slug van naam>-<jjjj-mm-dd>.pdf"`. Geen klantnaam in de bestandsnaam: alleen in de inhoud.
 - Testbaar: de output begint met `%PDF-1.4`, de xref-offsets kloppen, het aantal `/Type /Page` is goed, en de tekststrings staan erin (ongecomprimeerde streams, dus in tests te doorzoeken).
 
 ### Frontend

@@ -67,7 +67,7 @@ async function add(auditId, workInstructionId, ctx) {
     if (!workInstructionId) throw badParameters('Missing required parameter: workInstructionId')
     assertId(workInstructionId, 'Work instruction')
     const audit = await assertEditable(auditId, ctx)
-    if (audit.type === 'retest') throw badParameters('Een hertest heeft geen werkinstructies')
+    if (audit.type === 'retest') throw badParameters('A retest has no work instructions')
     const lib = await WorkInstruction().findById(workInstructionId).lean()
     if (!lib) throw notFound('Work instruction not found')
 
@@ -86,7 +86,7 @@ async function add(auditId, workInstructionId, ctx) {
         {...writeFilter(auditId, ctx), 'workInstructions.workInstruction': {$ne: lib._id}},
         {$push: {workInstructions: snapshot}}
     )
-    if (result.matchedCount === 0) throw badParameters('Deze werkinstructie is al aan de audit toegevoegd')
+    if (result.matchedCount === 0) throw badParameters('This work instruction has already been added to the audit')
     return 'Work instruction added successfully'
 }
 

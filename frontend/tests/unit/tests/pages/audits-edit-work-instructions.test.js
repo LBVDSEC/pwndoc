@@ -216,7 +216,7 @@ describe('Audit work instructions page', () => {
   it('downloads the PDF with the file name from the server', async () => {
     WorkInstructionService.downloadPdf.mockResolvedValue({
       data: new Uint8Array([37, 80, 68, 70]),
-      headers: { 'content-disposition': 'attachment; filename="werkinstructie-demo-2026-12-18.pdf"' }
+      headers: { 'content-disposition': 'attachment; filename="work-instruction-demo-2026-12-18.pdf"' }
     })
     window.URL.createObjectURL = vi.fn(() => 'blob:x')
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
