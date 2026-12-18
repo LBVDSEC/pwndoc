@@ -4,6 +4,7 @@ const { parseWorkInstruction, inlineToText } = require('../src/lib/custom/work-i
 module.exports = function() {
   describe('work-instruction-parser', () => {
     const types = (r) => r.nodes.map(n => n.type)
+    const thrown = (fn) => { try { fn() } catch (e) { return e } return null }
 
     it('Parses headings and checklist items', () => {
       const r = parseWorkInstruction('# Demo\n## 1. Part\n### Sub\n- [x] Q one\n- [ ] Q two')
@@ -52,11 +53,11 @@ module.exports = function() {
     })
 
     it('Rejects a document without checklist items', () => {
-      expect(() => parseWorkInstruction('# Only title\ntext')).toThrow({fn: 'BadParameters'})
+      expect(thrown(() => parseWorkInstruction('# Only title\ntext'))).toMatchObject({fn: 'BadParameters'})
     })
 
     it('Rejects non-string input', () => {
-      expect(() => parseWorkInstruction(undefined)).toThrow({fn: 'BadParameters'})
+      expect(thrown(() => parseWorkInstruction(undefined))).toMatchObject({fn: 'BadParameters'})
     })
 
     it('Converts inline markdown to plain text', () => {
