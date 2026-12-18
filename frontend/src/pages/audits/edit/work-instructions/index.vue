@@ -108,14 +108,17 @@ export default {
 		}
 	},
 
+	watch: {
+		// After a reload the audit state arrives after mount
+		isEditable(editable) {
+			if (editable) this.fetchAvailable()
+		}
+	},
+
 	mounted() {
 		this.auditId = this.$route.params.auditId
-		this.onSocketUpdate = (payload) => {
-			if (payload && Array.isArray(payload.workInstructions)) {
-				this.workInstructions = payload.workInstructions
-				this.fetchAvailable()
-			}
-		}
+		// The event carries no data (socket rooms are not authenticated): re-fetch via the API
+		this.onSocketUpdate = () => this.fetch()
 		this.$socket.on('work-instructions:updated', this.onSocketUpdate)
 		this.$socket.emit('menu', {menu: 'workInstructions', room: this.auditId})
 		this.fetch()

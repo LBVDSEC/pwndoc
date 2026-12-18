@@ -164,14 +164,26 @@ describe('Audit work instructions page', () => {
     expect(WorkInstructionService.addToAudit).toHaveBeenCalledWith('audit1', 'lib2')
   })
 
-  it('replaces the list when a colleague changes it', async () => {
+  it('re-fetches the list through the API when a colleague changes it', async () => {
     const wrapper = await createWrapper()
     const handler = socket.on.mock.calls.find(c => c[0] === 'work-instructions:updated')[1]
     const updated = sampleWis()
     updated[0].nodes[3].checked = true
-    handler({ workInstructions: updated })
+    WorkInstructionService.getAuditWorkInstructions.mockResolvedValue({ data: { datas: updated } })
+    handler()
     await flushPromises()
+    expect(WorkInstructionService.getAuditWorkInstructions).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain('2 / 2')
+  })
+
+  it('loads the instructions that can be added once the audit becomes editable', async () => {
+    state.value = 1
+    const wrapper = await createWrapper()
+    expect(WorkInstructionService.getAvailable).not.toHaveBeenCalled()
+    state.value = 0
+    await flushPromises()
+    expect(WorkInstructionService.getAvailable).toHaveBeenCalledWith('audit1')
+    expect(wrapper.vm.availableOptions).toHaveLength(1)
   })
 
   it('unregisters its socket handler on unmount', async () => {

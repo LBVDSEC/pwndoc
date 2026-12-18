@@ -133,12 +133,13 @@ async function setAll(auditId, checked, ctx) {
     const values = checkUpdate(checked, ctx)
     const $set = {}
     Object.entries(values).forEach(([k, v]) => { $set[`workInstructions.$[].nodes.$[n].${k}`] = v })
-    const result = await Audit().updateOne(
-        writeFilter(auditId, ctx),
+    // assertEditable already checked access; audits without instructions (or from before
+    // this feature, without the field at all) simply match nothing
+    await Audit().updateOne(
+        {...writeFilter(auditId, ctx), 'workInstructions.0': {$exists: true}},
         {$set},
         {arrayFilters: [{'n.type': 'item', 'n.checked': {$ne: checked}}]}
     )
-    if (result.matchedCount === 0) throw notFound()
     return 'Work instructions updated successfully'
 }
 

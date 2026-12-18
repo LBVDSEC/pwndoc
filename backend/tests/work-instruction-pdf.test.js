@@ -70,6 +70,9 @@ module.exports = function() {
       expect(toWinAnsi('a → b')).toBe('a -> b')
       expect(toWinAnsi('ok ✓')).toBe('ok v')
       expect(toWinAnsi('x 😀 y')).toBe('x ? y')
+      expect(toWinAnsi('Cafe\u0301')).toBe('Caf\xe9')
+      expect(toWinAnsi('done ✔\uFE0F')).toBe('done v')
+      expect(toWinAnsi('a\u200Db')).toBe('ab')
       expect(pdf({nodes: [{type: 'item', text: 'BIOS – Security', depth: 0, checked: false}]})).toContain('(BIOS \x96 Security)')
     })
 

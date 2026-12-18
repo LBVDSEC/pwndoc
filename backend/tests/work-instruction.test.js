@@ -61,6 +61,14 @@ module.exports = function(request, app) {
         expect(response.status).toBe(422)
       })
 
+      it('Rejects a non-string file name with a validation error', async () => {
+        var response = await asAdmin(request(app).post('/api/work-instructions'))
+          .send({sourceFilename: {a: 1}, markdown: demoMd})
+        expect(response.status).toBe(422)
+        response = await asAdmin(request(app).put(`/api/work-instructions/${demoId}`)).send({sourceFilename: ['x']})
+        expect(response.status).toBe(422)
+      })
+
       it('Rejects a missing or non-string Markdown body', async () => {
         var response = await asAdmin(request(app).post('/api/work-instructions'))
           .send({sourceFilename: 'x.md', markdown: {a: 1}})
@@ -248,6 +256,19 @@ module.exports = function(request, app) {
         all.forEach(n => { expect(n.checked).toBe(true); expect(n.checkedBy).toBeTruthy() })
         r = await asAdmin(request(app).put(`/api/audits/${auditId}/work-instructions/items`)).send({})
         expect(r.status).toBe(422)
+      })
+
+      it('Treats check all on an audit from before this feature as a no-op', async () => {
+        var r = await asAdmin(request(app).post('/api/audits')).send({name: 'WI Old Audit', language: 'en', auditType: 'Web'})
+        const oldId = r.body.datas.audit._id
+        await require('mongoose').connection.db.collection('audits').updateOne(
+          {_id: new (require('mongoose').Types.ObjectId)(oldId)}, {$unset: {workInstructions: ''}})
+        r = await asAdmin(request(app).put(`/api/audits/${oldId}/work-instructions/items`)).send({checked: true})
+        expect(r.status).toBe(200)
+        r = await asAdmin(request(app).get(`/api/audits/${oldId}/work-instructions`))
+        expect(r.status).toBe(200)
+        expect(r.body.datas).toEqual([])
+        await asAdmin(request(app).delete(`/api/audits/${oldId}`))
       })
 
       it('Lets a custom role with audit rights pick and check instructions', async () => {

@@ -51,7 +51,14 @@ WorkInstructionSchema.statics.getById = async (id) => {
     return row
 }
 
+function assertOptionalString(value, field) {
+    if (value !== undefined && value !== null && typeof value !== 'string')
+        throw {fn: 'BadParameters', message: `${field} must be a string`}
+}
+
 WorkInstructionSchema.statics.create = async (data, userId) => {
+    assertOptionalString(data.name, 'name')
+    assertOptionalString(data.sourceFilename, 'sourceFilename')
     const name = (data.name && String(data.name).trim()) || nameFromFilename(data.sourceFilename)
     if (!name) throw {fn: 'BadParameters', message: 'Missing required parameter: name or sourceFilename'}
     const derived = analyse(data.markdown, name)
@@ -72,6 +79,8 @@ WorkInstructionSchema.statics.create = async (data, userId) => {
 
 WorkInstructionSchema.statics.update = async (id, data, userId) => {
     if (!mongoose.isValidObjectId(id)) throw notFound()
+    assertOptionalString(data.name, 'name')
+    assertOptionalString(data.sourceFilename, 'sourceFilename')
     const row = await WorkInstruction.findById(id)
     if (!row) throw notFound()
     if (data.name !== undefined) {

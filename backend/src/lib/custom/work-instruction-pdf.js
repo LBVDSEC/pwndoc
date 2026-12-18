@@ -23,7 +23,7 @@ const CP1252_HIGH = {
 }
 const REPLACEMENTS = {
     '→': '->', '←': '<-', '↔': '<->', '⇒': '=>', '✓': 'v', '✔': 'v', '✗': 'x', '✘': 'x',
-    '≥': '>=', '≤': '<=', '≠': '!=', '\u00A0': ' ', '\u2009': ' ', '\u200B': ''
+    '≥': '>=', '≤': '<=', '≠': '!=', '\u00A0': ' ', '\u2009': ' ', '\u200B': '', '\uFE0F': '', '\uFE0E': '', '\u200D': ''
 }
 const HIGH_W = {0x80: 556, 0x85: 1000, 0x86: 556, 0x87: 556, 0x89: 1000, 0x8B: 333, 0x91: 222, 0x92: 222,
     0x93: 333, 0x94: 333, 0x95: 350, 0x96: 556, 0x97: 1000, 0x99: 1000, 0x9B: 333}
@@ -49,7 +49,7 @@ const WIDTHS_BOLD = widthTable(ASCII_W_BOLD)
 // Converts a JS string to a "binary" string with one char per WinAnsi byte.
 function toWinAnsi(text) {
     let out = ''
-    for (const ch of String(text == null ? '' : text)) {
+    for (const ch of String(text == null ? '' : text).normalize('NFC')) {
         if (REPLACEMENTS[ch] !== undefined) { out += REPLACEMENTS[ch]; continue }
         const u = ch.codePointAt(0)
         if (u < 32) out += ' '

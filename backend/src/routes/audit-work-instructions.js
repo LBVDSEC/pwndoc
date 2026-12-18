@@ -16,16 +16,11 @@ module.exports = function(app, io) {
         }
     }
 
-    // Tell everyone in the audit room; failures here must not fail the request
-    async function broadcast(auditId) {
-        try {
-            const workInstructions = await wi.list(auditId, {readAll: true})
-            io.to(auditId).emit('work-instructions:updated', {workInstructions})
-            io.to(auditId).emit('updateAudit')
-        }
-        catch (err) {
-            console.log('work-instructions broadcast failed', err && err.message)
-        }
+    // Signal everyone in the audit room. Socket rooms are not authenticated, so the
+    // event carries no data: clients re-fetch through the authenticated API.
+    function broadcast(auditId) {
+        io.to(auditId).emit('work-instructions:updated')
+        io.to(auditId).emit('updateAudit')
     }
 
     function respondWrite(req, res, promise, created = false) {
