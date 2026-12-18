@@ -165,6 +165,18 @@ const catalog = [
             {scope: 'custom-fields:delete', core: false}
         ]
     },
+    // BEGIN CUSTOM ADDITION
+    {
+        key: 'work-instructions',
+        label: 'Work Instructions',
+        permissions: [
+            {scope: 'work-instructions:create', core: false},
+            {scope: 'work-instructions:read', core: true},
+            {scope: 'work-instructions:update', core: false},
+            {scope: 'work-instructions:delete', core: false}
+        ]
+    },
+    // END CUSTOM ADDITION
     {
         key: 'proofing',
         label: 'Proofing',

@@ -78,6 +78,9 @@ require('./models/settings');
 require('./models/dictionary');
 require('./models/languagetool-rule');
 require('./models/api-key');
+// BEGIN CUSTOM ADDITION
+require('./models/work-instruction');
+// END CUSTOM ADDITION
 
 // Socket IO configuration
 io.on('connection', (socket) => {
@@ -184,6 +187,9 @@ require('./routes/spellcheck')(app);
 require('./routes/languagetool-rules')(app);
 require('./routes/ai')(app, io);
 require('./routes/api-key')(app);
+// BEGIN CUSTOM ADDITION
+require('./routes/work-instruction')(app);
+// END CUSTOM ADDITION
 
 app.all(/(.*)/, function(req, res) {
     res.status(404).json({"status": "error", "data": "Route undefined"});

@@ -32,6 +32,7 @@ require('./settings.test')(request, app)
 require('./vulnerability.test')(request, app)
 require('./audit.test')(request, app)
 require('./audit-advanced.test')(request, app)
+require('./work-instruction.test')(request, app)  // CUSTOM ADDITION
 require('./images.test')(request, app)
 require('./backup.test')(request, app)
 require('./cvss.test')(request, app)
