@@ -11,6 +11,8 @@ LBVD moet voor het **CCV-keurmerk Pentesten** kunnen aantonen wat er per opdrach
 - Een admin beheert werkinstructies (.md) in PwnDoc onder **Data → Custom → Werkinstructies**: uploaden, vervangen door een nieuwe versie, verwijderen.
 - In een audit staat onder de secties (Onderzoeksvragen, Conclusie) een menu-item **Werkinstructies**. Daar voeg je één of meer werkinstructies aan de audit toe.
 - **Eén checklist per audit**, die het team samen afvinkt. Afvinken per vraag, per hoofdstuk ("alles in dit hoofdstuk") en per hele instructie.
+- **Alles in één keer afvinken**: per instructie, en met één knop voor alle instructies in de audit.
+- **Live bijwerken**: vinkt een collega iets aan, dan zie je het meteen, zonder herladen.
 - Per vinkje wordt opgeslagen wie het aanzette en wanneer. Dat staat als tooltip op het scherm, **niet** in de PDF.
 - Knop per instructie: **PDF genereren**. Daarin: titel, bronbestand, auditnaam, bedrijfsnaam, datum van vandaag, "Uitgevoerd door: <voornaam achternaam van de ingelogde gebruiker>", teller "Afgevinkt: x van y", en dan per hoofdstuk de vragen met een aangevinkt of leeg vakje.
 
@@ -20,7 +22,6 @@ LBVD moet voor het **CCV-keurmerk Pentesten** kunnen aantonen wat er per opdrach
 - Geen opmerkingen of bewijs per vraag (alleen vinkjes).
 - De werkinstructie-bibliotheek gaat niet mee in de ingebouwde PwnDoc-backup (Data → Dump). De kopie in elke audit gaat wel mee, want die zit in het auditdocument. De bron-md's staan ook al buiten PwnDoc.
 - De inhoud van de werkinstructies verbeteren valt hier buiten: dat wordt een aparte taak.
-- Geen live-synchronisatie via socket.io. Een andere tester ziet wijzigingen na herladen of opnieuw openen van de pagina.
 
 ## Wat het niet mag worden (anti-doelen)
 
@@ -123,7 +124,9 @@ Routes (in een eigen bestand `backend/src/routes/audit-work-instructions.js`):
 
 - Alle schrijvende routes: als reviews aan staan en de audit niet in `EDIT` staat → `Forbidden`, net als bij secties. Approvals worden **niet** gereset bij afvinken.
 - `items`-update in één atomische `updateOne` met arrayFilters (`workInstructions.$[wi].nodes.$[n]`, met `n._id ∈ nodeIds` en `n.type == 'item'`). Zo overschrijven twee testers die tegelijk vinken elkaars werk niet. Bij aanvinken worden `checkedBy` = huidige gebruiker en `checkedAt` = nu gezet; bij uitvinken worden ze geleegd. Lege `nodeIds` of geen boolean → `BadParameters`. Het antwoord is de bijgewerkte instructie, met `checkedBy` gepopulated (voornaam en achternaam).
-- "Alles in dit hoofdstuk" en "alles" worden **in de frontend** omgezet naar de lijst item-ids. Een hoofdstuk loopt tot de volgende heading van hetzelfde of een hoger niveau. Daarna volgt dezelfde PUT.
+- Alles voor de hele audit: `PUT /api/audits/:auditId/work-instructions/items` `{checked: bool}` (`audits:update`) zet in één atomische update alle items van alle instructies van de audit, met dezelfde checkedBy- en checkedAt-regels.
+- **Live:** na elke schrijvende route (toevoegen, verwijderen, afvinken) stuurt de backend via de bestaande socket.io-room van de audit (`io.to(auditId)`) een event `work-instructions:updated` met `{workInstructions}` (de volledige, bijgewerkte lijst), plus het bestaande `updateAudit`, zodat de teller in het menu ververst. De route-module krijgt daarvoor `io` mee, zoals `routes/audit.js`.
+- "Alles in dit hoofdstuk" en "alles" binnen één instructie worden **in de frontend** omgezet naar de lijst item-ids. Een hoofdstuk loopt tot de volgende heading van hetzelfde of een hoger niveau. Daarna volgt dezelfde PUT.
 - Een audit van het type `retest` krijgt geen werkinstructies: POST geeft `BadParameters` ("Een hertest heeft geen werkinstructies"). `createRetest` blijft ongewijzigd en neemt dus niets over.
 - **Nieuwere versie:** GET levert per instructie `outdated: true` als de bibliotheekinstructie nog bestaat en `updatedAt > sourceUpdatedAt`. De frontend toont dan een badge "Nieuwere versie beschikbaar". Overstappen gaat door te verwijderen en opnieuw toe te voegen; de vinkjes ben je dan kwijt. Er komt geen bijwerkknop (besluit van de gebruiker).
 - `GET /api/audits/:id` levert `workInstructions` gewoon mee. Dat is klein, en het menu kan zo de teller tonen.
@@ -152,6 +155,8 @@ Routes (in een eigen bestand `backend/src/routes/audit-work-instructions.js`):
   - Per toegevoegde instructie een uitklapbare kaart met de titel, de bron en "x van y". Daarin de knoppen "Alles afvinken" / "Alles uitvinken", "PDF genereren" en "Verwijderen" (met bevestiging).
   - Daarin de nodes: headings als kopjes met een kleine knop "hoofdstuk afvinken/uitvinken"; items als `q-checkbox` met inspringing per depth, en tooltip "<naam> · <datum tijd>" als aangevinkt; text-nodes als grijze tekst.
   - Read-only (checkboxen en knoppen disabled, behalve de PDF-knop) als `frontEndAuditState !== EDIT`. PDF genereren mag altijd.
+  - Bovenaan ook "Alles afvinken" en "Alles uitvinken" voor alle instructies samen (met bevestiging bij uitvinken).
+  - Luistert naar `work-instructions:updated` en vervangt dan de lijst. Registreer met een eigen handler en meld die bij unmount af met `$socket.off('work-instructions:updated', handler)`, zodat er niets lekt. De pagina meldt zich ook aan met `$socket.emit('menu', {menu: 'workInstructions', room})`, voor de aanwezigheidsweergave.
   - Optimistische update van de checkbox. Bij een fout terugdraaien en een notify tonen.
   - Bij `outdated` een badge "Nieuwere versie beschikbaar", met als tooltip: verwijder de instructie en voeg hem opnieuw toe om over te stappen (de vinkjes vervallen).
 - **Data → Custom** (`frontend/src/pages/data/custom/index.vue`): een extra tab "Werkinstructies", zichtbaar met `work-instructions:read`. Bij voorkeur als eigen component `frontend/src/pages/data/custom/work-instructions.vue`, zodat het grote bestand weinig verandert. Een tabel met naam, titel, aantal vinkjes en laatst gewijzigd. Uploaden van één of meer .md-bestanden (`q-file`, `accept=".md"`), "Vervangen" per rij (nieuwe md), "Verwijderen" (met bevestiging), en een preview van de geparste structuur in een dialoog. Beheerknoppen alleen zichtbaar met `create`/`update`/`delete`.
@@ -163,8 +168,8 @@ Routes (in een eigen bestand `backend/src/routes/audit-work-instructions.js`):
   - parser-unit-tests op h1, h2, h3, items, depth, de genegeerde `[x]`, links en code, text-nodes en de fout bij nul items
   - PDF-unit-tests: header, xref, pagina's, escaping, WinAnsi-vervanging, afbreken van lange regels, meerdere pagina's
   - API-tests voor bibliotheek-CRUD en permissies (een gewone user mag lezen, niet aanmaken)
-  - API-tests voor de audit: toevoegen (snapshot), dubbel toevoegen geweigerd, afvinken en uitvinken met checkedBy en checkedAt, een bulk-update, de snapshot blijft gelijk na een bibliotheekwijziging, geen toegang voor een niet-lid, Forbidden buiten EDIT als reviews aan staan, toevoegen aan een retest geweigerd, `outdated` na een bibliotheekwijziging, de `available`-lijst bereikbaar met alleen auditrechten, PDF-download (content-type en de naam van de gebruiker en de bedrijfsnaam in de PDF)
-- Frontend (Vitest): een service-test, een test van de auditpagina (renderen, hoofdstuk afvinken stuurt de juiste ids, read-only buiten EDIT) en een test van de Data → Custom-tab (upload stuurt de md-tekst).
+  - API-tests voor de audit: toevoegen (snapshot), dubbel toevoegen geweigerd, afvinken en uitvinken met checkedBy en checkedAt, een bulk-update, de snapshot blijft gelijk na een bibliotheekwijziging, geen toegang voor een niet-lid, Forbidden buiten EDIT als reviews aan staan, toevoegen aan een retest geweigerd, `outdated` na een bibliotheekwijziging, de `available`-lijst bereikbaar met alleen auditrechten, de audit-brede afvinkactie, PDF-download (content-type en de naam van de gebruiker en de bedrijfsnaam in de PDF)
+- Frontend (Vitest): een service-test, een test van de auditpagina (renderen, hoofdstuk afvinken stuurt de juiste ids, alles afvinken, het socket-event vervangt de lijst, read-only buiten EDIT) en een test van de Data → Custom-tab (upload stuurt de md-tekst).
 
 ## Aan de bouwer overgelaten (kleine keuzes)
 
