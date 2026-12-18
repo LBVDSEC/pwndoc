@@ -45,6 +45,7 @@ require('./docx-watermark.test')()
 require('./report-filename.test')()  // CUSTOM ADDITION
 require('./report-filters-custom.test')()  // CUSTOM ADDITION
 require('./restart-numbering.test')()  // CUSTOM ADDITION
+require('./update-all-race.test')()  // CUSTOM ADDITION
 require('./settings-secrets.test')()
 require('./ai-redaction-guidelines.test')()
 require('./ai-qa-instructions.test')()

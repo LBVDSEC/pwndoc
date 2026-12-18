@@ -57,7 +57,9 @@ CustomSectionSchema.statics.updateAll = (sections) => {
                 section.order = order
                 order += 1
             })
-            CustomSection.insertMany(sections)
+            // BEGIN CUSTOM ADDITION: wait for the insert and pass its errors on
+            return CustomSection.insertMany(sections)
+            // END CUSTOM ADDITION
         })
         .then((row) => {
             resolve("Sections updated successfully")
