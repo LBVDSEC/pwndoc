@@ -8,6 +8,7 @@ import DataService from '@/services/data'
 import Utils from '@/services/utils'
 import TemplateService from '@/services/template'
 import { useUserStore } from 'src/stores/user'
+import ManageWorkInstructions from './work-instructions.vue' // CUSTOM ADDITION
 import { createDraftRecovery } from '@/composables/useDraftRecovery'
 import DraftRecoveryService from '@/services/draft-recovery'
 
@@ -110,7 +111,8 @@ export default {
         BasicEditor,
         CustomFields,
         DraftRecoveryStatus,
-        draggable
+        draggable,
+        ManageWorkInstructions // CUSTOM ADDITION
     },
 
     mounted: function() {
