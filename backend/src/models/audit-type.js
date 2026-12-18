@@ -94,7 +94,9 @@ AuditTypeSchema.statics.updateAll = (auditTypes) => {
                 type.order = order
                 order += 1
             })
-            AuditType.insertMany(auditTypes)
+            // BEGIN CUSTOM ADDITION: wait for the insert and pass its errors on
+            return AuditType.insertMany(auditTypes)
+            // END CUSTOM ADDITION
         })
         .then((row) => {
             resolve("Audit Types updated successfully")

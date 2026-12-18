@@ -48,7 +48,9 @@ LanguageSchema.statics.updateAll = (languages) => {
     return new Promise((resolve, reject) => {
         Language.deleteMany()
         .then((row) => {
-            Language.insertMany(languages)
+            // BEGIN CUSTOM ADDITION: wait for the insert and pass its errors on
+            return Language.insertMany(languages)
+            // END CUSTOM ADDITION
         })
         .then((row) => {
             resolve("Languages updated successfully")
