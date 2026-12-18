@@ -91,6 +91,7 @@ defaultFilters.condCheck = function(input) {
 }
 
 defaultFilters.extractTargets = function(input, mode='regex') {
+    var out, line, targets;
     if (mode == 'regex') {
         out = []
         if (!Array.isArray(input))
@@ -109,14 +110,32 @@ defaultFilters.extractTargets = function(input, mode='regex') {
         for (line of input) {
             if (line.length == 0)
                 continue;
-            targets = [...new Set([...line.matchAll(/<p>(.+?)<\/p>/g)].map((match) => match[1]))] ?? []
+            // Strip inline markup (<strong>, <em>, ...) and decode entities: generateTargetsTable escapes again
+            targets = [...new Set([...line.matchAll(/<p>(.+?)<\/p>/g)].map((match) => htmlToPlainText(match[1])).filter((t) => t.length > 0))]
             out = out.concat(targets)
         }
         return out;
     }
 }
 
+function htmlToPlainText(html) {
+    return html
+        .replace(/<[^>]*>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&')
+        .trim()
+}
+
 defaultFilters.generateTargetsTable = function(input, lang='nl-NL') {
+    if (!Array.isArray(input) || input.length === 0)
+        return '';
+    var char_weights, num_vals, vals, median, bet_char_limit, max_char_limit, col_char_limit, colspan,
+        rows, cols_left, row, tw, cw, pre, post, out, col;
+
     // source: https://gist.github.com/aminnj/5ca372aa2def72fb017b531c894afdca
     char_weights = {
         " ": 4.4453125,  "!": 4.4453125,  '"': 5.6796875,
@@ -153,7 +172,8 @@ defaultFilters.generateTargetsTable = function(input, lang='nl-NL') {
         "}": 5.34375,    "~": 9.34375
     }
 
-    let calc_width = (s) => s.split('').map((c) => char_weights[c]).reduce((p, v) => p + v, 0)
+    // Characters outside the table (–, ë, ’, ...) get the width of an average letter instead of NaN
+    let calc_width = (s) => [...s].map((c) => char_weights[c] ?? char_weights["n"]).reduce((p, v) => p + v, 0)
 
     num_vals = input.length;
     vals = input.map((x) => [x, calc_width(x)]).sort((a, b) => a[1] - b[1]);
@@ -187,6 +207,9 @@ defaultFilters.generateTargetsTable = function(input, lang='nl-NL') {
                 if (vals[0][1] <= cols_left) {
                     cols_left -= vals[0][1];
                     row.push(vals.shift());
+                } else if (row.length === 0) {
+                    row.push([vals.shift()[0], num_cols]);  // Never leave a row empty
+                    break;
                 } else {
                     // row = row.concat(Array(cols_left).fill(['', 1]));  // Enable to fill remaining space with empty cells
                     row[row.length-1][1] += cols_left;  // Enable to merge remaining space with last cell
