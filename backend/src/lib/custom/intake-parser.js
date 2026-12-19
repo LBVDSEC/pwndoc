@@ -368,7 +368,8 @@ function parseIntakeUnsafe(buffer) {
   const tbValue = re => { const r = findRow(tb, re); return r && r.cells[1] ? cellText(r.cells[1]) : null }
 
   const rawProject = clean(tbValue(/^(projectnummer|project number)/i))
-  const projectNumber = rawProject ? rawProject.split('.').pop().trim() || rawProject : null
+  // drop only the year in front: 26.0001 -> 0001, 26.0002.2 -> 0002.2
+  const projectNumber = rawProject ? rawProject.replace(/^\d{2}\.(?=\S)/, '').trim() || rawProject : null
   const companyName = clean(tbValue(/^(opdrachtgever \(organisatie\)|client \(organi[sz]ation\))/i))
   const contactName = personName(tbValue(/^(opdrachtgever \(contactpersoon\)|client \(contact person\))/i) || '')
   const authorsRow = findRow(tb, /^(auteur|author)/i)

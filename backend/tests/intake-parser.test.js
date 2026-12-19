@@ -132,6 +132,13 @@ module.exports = function() {
       expect(p.warnings.join('\n')).toMatch(/B\. Ict/)
     })
 
+    it('keepsSubNumberOfProjectNumber', () => {
+      // only the year in front is dropped: 26.0002.2 is project 0002, part 2
+      const p = parseIntake(buildFakeIntake({locale: 'nl-NL', project: '26.0002.2'}))
+      expect(p.projectNumber).toBe('0002.2')
+      expect(suggestedName(p)).toBe('Testklant - 0002.2')
+    })
+
     it('readsCoordinatorWithCommaAfterInitial', () => {
       // seen in a real form: "Mevr. K, Test, tijdens uitvoering bereikbaar via ..."
       const p = parseIntake(buildFakeIntake({locale: 'nl-NL', coordinator: 'K, Test'}))
