@@ -24,6 +24,17 @@ export default {
     return api.post('audits', audit)
   },
 
+  // BEGIN CUSTOM ADDITION
+  // file: data URL or base64 of an LBVD intake form (.docx)
+  parseIntake: function(file) {
+    return api.post('audits/intake/parse', {file: file})
+  },
+
+  applyIntake: function(auditId, file) {
+    return api.post(`audits/${auditId}/intake`, {file: file})
+  // END CUSTOM ADDITION
+  },
+
   deleteAudit: function(auditId) {
     return api.delete(`audits/${auditId}`)
   },

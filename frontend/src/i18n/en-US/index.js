@@ -90,6 +90,10 @@ export default {
         addToDict: 'Add to dictionary'
     },
     msg: {
+        intakeApplied: 'Intake form applied. Please check:',  // CUSTOM ADDITION
+        intakeFailed: 'The audit was created, but the intake form could not be applied',  // CUSTOM ADDITION
+        intakeCompanyCreated: 'New company created',  // CUSTOM ADDITION
+        intakeClientCreated: 'New client created',  // CUSTOM ADDITION
         auditReviewUpdateOk: 'Audit review status updated successfully',
         auditApprovalUpdateOk: 'Audit approval updated successfully',
         auditUpdateOk: 'Audit updated successfully',
@@ -651,6 +655,7 @@ export default {
     auditNums: 'Audits',
     resultsPerPage: 'Results per page:',
     createAudit: 'Create Audit',
+    uploadIntakeForm: 'Upload intake form (.docx)',  // CUSTOM ADDITION
     name: 'Name',
     shortName: 'Short name',
     selectAssessment: 'Select Assessment',

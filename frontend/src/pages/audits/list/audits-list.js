@@ -60,7 +60,14 @@ export default {
             // Errors messages
             errors: {name: '', language: '', auditType: ''},
             // Selected or New Audit
-            currentAudit: {name: '', language: '', auditType: '', type: 'default'}
+            currentAudit: {name: '', language: '', auditType: '', type: 'default'},
+            // BEGIN CUSTOM ADDITION: intake form upload (never stored, only sent to parse/apply)
+            intakeFile: null,
+            intakeData: '',
+            intakeLoading: false,
+            intakeSeq: 0,
+            intakePrefillName: ''  // name taken from the last form, cleared when another (or no) form replaces it
+            // END CUSTOM ADDITION
         }
     },
 
@@ -190,6 +197,7 @@ export default {
         },
 
         createAudit: function() {
+            if (this.intakeLoading) return;  // CUSTOM ADDITION: wait for the intake form to be read
             this.cleanErrors();
             if (!this.currentAudit.name)
                 this.errors.name = "Name required";
@@ -202,10 +210,13 @@ export default {
             if (this.errors.name || this.errors.language || this.errors.auditType)
                 return;
 
-            AuditService.createAudit(this.currentAudit)
-            .then((response) => {
+            var intakeData = this.currentAudit.type === 'default' ? this.intakeData : ''  // CUSTOM ADDITION
+            return AuditService.createAudit(this.currentAudit)
+            .then(async (response) => {
+                var auditId = response.data.datas.audit._id
                 this.$refs.createModal.hide();
-                this.$router.push("/audits/" + response.data.datas.audit._id)
+                if (intakeData) await this.applyIntake(auditId, intakeData)  // CUSTOM ADDITION
+                this.$router.push("/audits/" + auditId)
             })
             .catch((err) => {
                 Notify.create({
@@ -318,8 +329,88 @@ export default {
             this.errors.auditType = '';
         },
 
+        // BEGIN CUSTOM ADDITION
+        readFileAsDataURL: function(file) {
+            return new Promise((resolve, reject) => {
+                var reader = new FileReader()
+                reader.onload = () => resolve(reader.result)
+                reader.onerror = () => reject(reader.error)
+                reader.readAsDataURL(file)
+            })
+        },
+
+        onIntakeFile: async function(file) {
+            this.intakeData = ''
+            if (this.intakePrefillName && this.currentAudit.name === this.intakePrefillName) this.currentAudit.name = ''
+            this.intakePrefillName = ''
+            var seq = this.intakeSeq = (this.intakeSeq || 0) + 1  // a newer file makes this response stale
+            if (!file) { this.intakeLoading = false; return }
+            this.intakeLoading = true
+            try {
+                var data = await this.readFileAsDataURL(file)
+                var response = await AuditService.parseIntake(data)
+                if (seq !== this.intakeSeq) return
+                var parsed = response.data.datas
+                this.intakeData = data
+                if (parsed.name) this.currentAudit.name = this.intakePrefillName = parsed.name
+                if (parsed.language && (this.languages || []).some(l => l.locale === parsed.language))
+                    this.currentAudit.language = parsed.language
+            } catch (err) {
+                if (seq !== this.intakeSeq) return
+                this.intakeFile = null
+                this.intakeData = ''
+                Notify.create({
+                    message: (err && err.response && err.response.data && err.response.data.datas) || String(err),
+                    color: 'negative',
+                    textColor: 'white',
+                    position: 'top-right'
+                })
+            } finally {
+                if (seq === this.intakeSeq) this.intakeLoading = false
+            }
+        },
+
+        applyIntake: async function(auditId, data) {
+            try {
+                var response = await AuditService.applyIntake(auditId, data)
+                var result = response.data.datas || {}
+                var lines = []
+                if (result.created && result.created.company) lines.push(`${$t('msg.intakeCompanyCreated')}: ${result.created.company}`)
+                if (result.created && result.created.client) lines.push(`${$t('msg.intakeClientCreated')}: ${result.created.client}`)
+                lines = lines.concat(result.warnings || [])
+                if (lines.length) {
+                    Notify.create({
+                        message: `${$t('msg.intakeApplied')}<br>• ${lines.map(l => this.escapeHtml(l)).join('<br>• ')}`,
+                        html: true,
+                        type: 'warning',
+                        multiLine: true,
+                        timeout: 0,
+                        position: 'top-right',
+                        actions: [{icon: 'close', color: 'white'}]
+                    })
+                }
+            } catch (err) {
+                Notify.create({
+                    message: `${$t('msg.intakeFailed')}: ${(err && err.response && err.response.data && err.response.data.datas) || String(err)}`,
+                    color: 'negative',
+                    textColor: 'white',
+                    position: 'top-right',
+                    timeout: 0,
+                    actions: [{icon: 'close', color: 'white'}]
+                })
+            }
+        },
+
+        escapeHtml: function(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+        },
+        // END CUSTOM ADDITION
+
         cleanCurrentAudit: function() {
             this.cleanErrors();
+            this.intakeFile = null;  // CUSTOM ADDITION
+            this.intakeData = '';  // CUSTOM ADDITION
+            this.intakePrefillName = '';  // CUSTOM ADDITION
             this.currentAudit.name = '';
             this.currentAudit.auditType = '';
             this.currentAudit.type = 'default';

@@ -95,6 +95,14 @@ function ensureDomPurifyConfigured() {
         data.forceKeepAttr = true
       }
     }
+    // BEGIN CUSTOM ADDITION: merged table cells (intake form tables); numeric values only
+    else if (node.tagName === 'TD' || node.tagName === 'TH') {
+      if ((data.attrName === 'colspan' || data.attrName === 'rowspan') && /^[1-9]\d?$/.test(data.attrValue || ''))
+        data.forceKeepAttr = true
+      else if (data.attrName === 'colwidth' && /^\d{1,5}(,\d{1,5}){0,62}$/.test(data.attrValue || ''))
+        data.forceKeepAttr = true
+    }
+    // END CUSTOM ADDITION
     else if (node.tagName === 'SPAN') {
       if (data.attrName === 'class' && /^diff(add|rem|eq)$/.test(data.attrValue || ''))
         data.forceKeepAttr = true

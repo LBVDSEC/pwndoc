@@ -8,6 +8,8 @@ module.exports = function(app, io) {
     var utils = require('../lib/utils');
     var Settings = require('mongoose').model('Settings');
     var { buildReportFilename } = require('../lib/custom/report-filename');  // CUSTOM ADDITION
+    var intakeParser = require('../lib/custom/intake-parser');  // CUSTOM ADDITION
+    var intakeApply = require('../lib/custom/intake-apply');  // CUSTOM ADDITION
 
     /* ### AUDITS LIST ### */
 
@@ -95,6 +97,45 @@ module.exports = function(app, io) {
         .then(inserted => Response.Created(res, {message: 'Audit created successfully', audit: inserted}))
         .catch(err => Response.Internal(res, err))
     });
+
+    // BEGIN CUSTOM ADDITION
+    // Intake form (.docx): read it to prefill the Create Audit dialog, then apply it to the new audit.
+    // The upload is only read in memory and never stored.
+    var intakeBuffer = function(body) {
+        var file = body && body.file
+        if (typeof file !== 'string' || !file) throw {fn: 'BadParameters', message: 'Geen bestand meegestuurd'}
+        file = file.replace(/^data:[^;,]*;base64,/, '')
+        if (file.length > Math.ceil(intakeParser.MAX_FILE_SIZE / 3) * 4 + 4) throw {fn: 'BadParameters', message: 'Bestand te groot (maximaal 10 MB)'}
+        return Buffer.from(file, 'base64')
+    }
+
+    app.post("/api/audits/intake/parse", acl.hasPermission('audits:create'), function(req, res) {
+        try {
+            var proposal = intakeParser.parseIntake(intakeBuffer(req.body))
+            Response.Ok(res, {
+                name: intakeParser.suggestedName(proposal),
+                language: proposal.language,
+                formLocale: proposal.formLocale,
+                warnings: proposal.warnings
+            })
+        } catch (err) {
+            Response.Internal(res, err)
+        }
+    });
+
+    app.post("/api/audits/:auditId/intake", acl.hasPermission('audits:update'), async function(req, res) {
+        try {
+            var proposal = intakeParser.parseIntake(intakeBuffer(req.body))
+            var result = await intakeApply.applyIntake(req.params.auditId, req.decodedToken.id, proposal, {
+                isAdmin: acl.isAllowed(req.decodedToken.roles, 'audits:update-all')
+            })
+            io.to(req.params.auditId).emit('updateAudit');
+            Response.Ok(res, result)
+        } catch (err) {
+            Response.Internal(res, err)
+        }
+    });
+    // END CUSTOM ADDITION
 
     // Get audits children
     app.get("/api/audits/:auditId/children", acl.hasPermission('audits:read'), function(req, res) {

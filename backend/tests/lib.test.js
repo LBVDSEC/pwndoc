@@ -39,6 +39,82 @@ module.exports = function () {
     })
 
     describe('html2ooxml tests', () => {
+      // BEGIN CUSTOM ADDITION: merged table cells (intake form tables)
+      it('Table with colspan', () => {
+        var html = '<table><tr><th>A</th><th>B</th><th>C</th></tr><tr><td colspan="2">x</td><td>y</td></tr></table>'
+        var ooxml = html2ooxml(html)
+        expect(ooxml.match(/<w:gridSpan w:val="2"\/>/g)).toHaveLength(1)
+        var rows = ooxml.match(/<w:tr>.*?<\/w:tr>/g)
+        expect(rows).toHaveLength(2)
+        expect(rows[1].match(/<w:tc>/g)).toHaveLength(2)
+      })
+
+      it('Table with rowspan', () => {
+        var html = '<table><tr><td rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>'
+        var ooxml = html2ooxml(html)
+        expect(ooxml.match(/<w:vMerge w:val="restart"\/>/g)).toHaveLength(1)
+        expect(ooxml.match(/<w:vMerge w:val="continue"\/>|<w:vMerge\/>/g)).toHaveLength(1)
+        var rows = ooxml.match(/<w:tr>.*?<\/w:tr>/g)
+        expect(rows[1].match(/<w:tc>/g)).toHaveLength(2)
+      })
+
+      it('Table spans are capped at the Word maximum', () => {
+        var html = '<table><tr><td colspan="100000000" rowspan="100000000">x</td><td>y</td></tr></table>'
+        var ooxml = html2ooxml(html)
+        var spans = (ooxml.match(/<w:gridSpan w:val="(\d+)"\/>/g) || []).map(m => parseInt(m.match(/\d+/)[0], 10))
+        expect(Math.max(...spans)).toBeLessThanOrEqual(63)
+        expect(ooxml.match(/<w:gridCol /g).length).toBeLessThanOrEqual(63)
+      })
+
+      it('Table without spans has no merge markup', () => {
+        var html = '<table><tr><th>A</th><th>B</th></tr><tr><td>x</td><td>y</td></tr></table>'
+        var ooxml = html2ooxml(html)
+        expect(ooxml).not.toMatch(/<w:gridSpan w:val="([2-9]|\d\d+)"|vMerge/)
+        expect(ooxml.match(/<w:tc>/g)).toHaveLength(4)
+      })
+
+      // widths in twips (Word renders mixed pct widths of merged cells wrongly); 9632 = text width of the LBVD templates
+      const tcW = ooxml => ooxml.match(/<w:tcW [^>]*>/g).map(m => ({ type: m.match(/w:type="(\w+)"/)[1], w: m.match(/w:w="([^"]*)"/)[1] }))
+
+      it('Table cell widths are twips that fill the text width', () => {
+        var html = '<table><tr><th colwidth="183">A</th><th colwidth="167">B</th><th colwidth="45">C</th><th colwidth="210">D</th></tr></table>'
+        var ooxml = html2ooxml(html)
+        expect(ooxml).toMatch(/<w:tblW w:type="dxa" w:w="9632"\/>/)
+        var w = tcW(ooxml)
+        w.forEach(c => { expect(c.type).toBe('dxa'); expect(c.w).toMatch(/^\d+$/) })
+        var n = w.map(c => parseInt(c.w, 10))
+        expect(n.reduce((a, b) => a + b, 0)).toBe(9632)
+        expect(n[2]).toBeLessThan(n[0] / 3)
+      })
+
+      it('Cell width is the sum of the grid columns it covers', () => {
+        // first row merges columns 2-4; second row splits them (the whitelist row of the intake form)
+        var html = '<table><tr><th colwidth="170">A</th><th colspan="3" colwidth="104,161,113">B</th></tr>' +
+          '<tr><td colwidth="170">a</td><td colwidth="104">b</td><td colwidth="161">c</td><td colwidth="113">d</td></tr></table>'
+        var ooxml = html2ooxml(html)
+        var grid = ooxml.match(/<w:gridCol w:w="(\d+)"\/>/g).map(m => parseInt(m.match(/\d+/)[0], 10))
+        var rows = ooxml.match(/<w:tr>.*?<\/w:tr>/g).map(r => tcW(r).map(c => parseInt(c.w, 10)))
+        expect(rows[0]).toEqual([grid[0], grid[1] + grid[2] + grid[3]])
+        expect(rows[1]).toEqual(grid)
+      })
+
+      it('Table widths stay valid with negative or garbage colwidth', () => {
+        var html = '<table><tr><td colwidth="-500">a</td><td colwidth="abc">b</td><td colwidth="-1,-1" colspan="2">c</td></tr></table>'
+        var ooxml = html2ooxml(html)
+        tcW(ooxml).forEach(c => { expect(c.type).toBe('dxa'); expect(c.w).toMatch(/^[1-9]\d*$/) })
+        ooxml.match(/<w:gridCol w:w="([^"]*)"\/>/g).forEach(g => expect(g).toMatch(/w:w="[1-9]\d*"/))
+      })
+
+      it('Table grid follows the column widths, also through colspan', () => {
+        var html = '<table><tr><th colwidth="100">A</th><th colwidth="300">B</th></tr><tr><td colspan="2" colwidth="100,300">x</td></tr></table>'
+        var ooxml = html2ooxml(html)
+        var cols = ooxml.match(/<w:gridCol w:w="(\d+)"\/>/g).map(m => parseInt(m.match(/\d+/)[0], 10))
+        expect(cols).toHaveLength(2)
+        expect(cols[1] / cols[0]).toBeCloseTo(3, 1)
+        expect(cols[0] + cols[1]).toBe(9632)
+      })
+      // END CUSTOM ADDITION
+
       it('Simple Paragraph', () => {
         var html = "<p>Paragraph Text</p>"
         var expected = `<w:p><w:r><w:t xml:space="preserve">Paragraph Text</w:t></w:r></w:p>`

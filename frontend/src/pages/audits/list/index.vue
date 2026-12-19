@@ -210,6 +210,23 @@
                     <q-radio v-model="currentAudit.type" val="default" :label="$t('default')" />
                     <q-radio v-model="currentAudit.type" val="multi" :label="$t('multi')" />
                 </div>
+                <!-- BEGIN CUSTOM ADDITION: prefill and fill the audit from an LBVD intake form -->
+                <q-file
+                v-if="currentAudit.type === 'default'"
+                v-model="intakeFile"
+                :label="$t('uploadIntakeForm')"
+                accept=".docx"
+                :max-file-size="10485760"
+                :loading="intakeLoading"
+                clearable
+                outlined
+                dense
+                class="q-mb-md"
+                @update:model-value="onIntakeFile"
+                >
+                    <template v-slot:prepend><q-icon name="upload_file" /></template>
+                </q-file>
+                <!-- END CUSTOM ADDITION -->
                 <q-input
                 :label="$t('name')+' *'"
                 :error="!!errors.name"
@@ -253,7 +270,7 @@
 
             <q-card-actions align="right">
                 <q-btn color="primary" outline @click="$refs.createModal.hide()">{{$t('btn.cancel')}}</q-btn>
-                <q-btn color="secondary" unelevated @click="createAudit()">{{$t('btn.create')}}</q-btn>
+                <q-btn color="secondary" unelevated :disable="intakeLoading" @click="createAudit()">{{$t('btn.create')}}</q-btn>
             </q-card-actions>
         </q-card>
     </q-dialog>
