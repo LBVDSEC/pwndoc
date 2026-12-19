@@ -20,6 +20,9 @@ let tableDefaults = {
     "w:gridSpan": { "w:gridSpan": { _attr: { "w:val": 1 } } }
 };
 
+const MAX_TABLE_SPAN = 63;  // CUSTOM ADDITION: Word's maximum number of table columns; caps colspan/rowspan from user HTML
+const TABLE_WIDTH_TWIPS = 9632;  // CUSTOM ADDITION: text width of the LBVD templates (A4, 2 cm margins)
+
 function html2ooxml(html, style = '') {
     if (html === '')
         return html
@@ -284,10 +287,18 @@ function html2ooxml(html, style = '') {
                         ? tmpCellContent.filter(p => p !== null)
                         : [new docx.Paragraph("")];
 
+                    // colspan/rowspan for merged cells (intake form tables); colwidth may be "a,b" for spanned cells
+                    const colspan = Math.min(MAX_TABLE_SPAN, Math.max(1, parseInt(tmpAttribs.colspan, 10) || 1));
+                    const rowspan = Math.min(MAX_TABLE_SPAN, Math.max(1, parseInt(tmpAttribs.rowspan, 10) || 1));
+                    const colwidth = tmpAttribs.colwidth
+                        ? String(tmpAttribs.colwidth).split(',').map(w => Math.max(0, parseInt(w, 10) || 0)).reduce((a, b) => a + b, 0) || 250 * colspan
+                        : 250 * colspan;
                     tmpCells.push({
                         text: sanitizedContent,
-                        width: tmpAttribs.colwidth || "250",
+                        width: colwidth,
                         header: tableHeader,
+                        colspan: colspan,
+                        rowspan: rowspan,
                     });
 
                     tmpAttribs = {};
@@ -296,26 +307,53 @@ function html2ooxml(html, style = '') {
                     break
                 case 'table':
                     inTable = false;
+                    // grid columns: place every cell, skipping columns still covered by a rowspan from above
+                    var covered = [], colW = [], spanned = [];
+                    tmpTable.forEach((row) => {
+                        var col = 0;
+                        row.forEach(cell => {
+                            while (covered[col] > 0) col++;
+                            var span = cell.colspan || 1;
+                            cell.col = col;
+                            if (span === 1) { if (colW[col] === undefined) colW[col] = cell.width }
+                            else spanned.push({ col: col, span: span, width: cell.width });
+                            for (var i = 0; i < span; i++) covered[col + i] = cell.rowspan || 1;
+                            col += span;
+                        });
+                        covered = covered.map(n => Math.max(0, (n || 0) - 1));
+                    });
+                    var gridCount = Math.min(Math.max(covered.length, 1), MAX_TABLE_SPAN);
+                    // columns only reached through a colspan get an even share of what that cell has left
+                    spanned.forEach(s => {
+                        var cols = [];
+                        for (var i = s.col; i < s.col + s.span; i++) cols.push(i);
+                        var open = cols.filter(i => colW[i] === undefined);
+                        var used = cols.filter(i => colW[i] !== undefined).reduce((a, i) => a + colW[i], 0);
+                        open.forEach(i => { colW[i] = Math.max(1, (s.width - used) / open.length) });
+                    });
+                    var gridW = [];
+                    for (var g = 0; g < gridCount; g++) gridW.push(colW[g] || 250);
+                    var gridTotal = gridW.reduce((a, b) => a + b, 0) || 1;
+                    // Widths in twips, scaled to the text width: Word renders pct widths of merged cells wrongly,
+                    // so every cell gets exactly the sum of the grid columns it covers.
+                    var gridTw = gridW.map(w => Math.max(1, Math.round(w / gridTotal * TABLE_WIDTH_TWIPS)));
+                    gridTw[gridTw.length - 1] = Math.max(1, gridTw[gridTw.length - 1] + TABLE_WIDTH_TWIPS - gridTw.reduce((a, b) => a + b, 0));
+                    var tableTw = gridTw.reduce((a, b) => a + b, 0);
+
                     let tblRows = [];
                     tmpTable.map((row) => {
                         let tmpCells = [];
                         let isHeader = false
-                        let widthTotal = row
-                            .map(cell => parseInt(cell.width || "250", 10))
-                            .reduce((prev, next) => prev + next, 0) || 1; // avoid division by zero
-
-                        // Note on width of table cell and table itself:
-                        // 'pct' is fiftieths-of-a-percent. i.e., 5000 = 100%
-                        // see https://ooxml.org/wordml/w-tblw/
                         row.map((cell) => {
                             isHeader = cell.header;
-                            tmpCells.push(new docx.TableCell({
-                                width: {
-                                    size: Math.round((cell.width / widthTotal) * 5000),
-                                    type: "pct",
-                                },
+                            var cellTw = gridTw.slice(Math.min(cell.col, gridCount - 1), cell.col + (cell.colspan || 1)).reduce((a, b) => a + b, 0) || 1;
+                            var cellOptions = {
+                                width: { size: cellTw, type: docx.WidthType.DXA },
                                 children: cell.text,
-                            }))
+                            }
+                            if (cell.colspan > 1) cellOptions.columnSpan = cell.colspan
+                            if (cell.rowspan > 1) cellOptions.rowSpan = cell.rowspan
+                            tmpCells.push(new docx.TableCell(cellOptions))
                         });
 
                         tblRows.push(new docx.TableRow({
@@ -326,10 +364,8 @@ function html2ooxml(html, style = '') {
                     // build table and push to paragraphs array
                     cParagraph = new docx.Table({
                         rows: tblRows,
-                        width: {
-                            size: 5000,
-                            type: "pct"
-                        }
+                        columnWidths: gridTw,
+                        width: { size: tableTw, type: docx.WidthType.DXA }
                     });
 
                     paragraphs.push(cParagraph);
@@ -410,7 +446,8 @@ function html2ooxml(html, style = '') {
                 case "w:tcPr":
                     obj[key] = traverseTable(obj[key], inTable, isHeader)
                     obj[key].unshift(tableDefaults['w:shd'][isHeader ? 'header' : (rowNumber % 2 == 0 ? 'rowe' : 'rowu')]);
-                    obj[key].unshift(tableDefaults['w:gridSpan']);
+                    if (!obj[key].some(e => e && "w:gridSpan" in e))  // keep the span of merged cells
+                        obj[key].unshift(tableDefaults['w:gridSpan']);
                     break;
                 case "w:pPr":
                     obj[key] = tableDefaults['w:pPr'];

@@ -99,6 +99,27 @@ describe('Utils Service', () => {
       expect(result).toContain('alt="caption"')
     })
 
+    // BEGIN CUSTOM ADDITION: merged table cells (intake form tables) must survive the editor
+    it('keeps numeric colspan, rowspan and colwidth on table cells', () => {
+      const html = '<table><tbody><tr><th colwidth="170">A</th><th colspan="2" colwidth="104,161">B</th></tr><tr><td rowspan="2">c</td><td>d</td><td>e</td></tr></tbody></table>'
+      const result = Utils.htmlEncode(html)
+      expect(result).toContain('colspan="2"')
+      expect(result).toContain('colwidth="104,161"')
+      expect(result).toContain('colwidth="170"')
+      expect(result).toContain('rowspan="2"')
+    })
+
+    it('strips non-numeric or other attributes on table cells', () => {
+      const html = '<table><tbody><tr><td colspan="2 onmouseover=x" rowspan="-1" colwidth="1;x" onclick="alert(1)" style="color:red">a</td></tr></tbody></table>'
+      const result = Utils.htmlEncode(html)
+      expect(result).not.toContain('colspan')
+      expect(result).not.toContain('rowspan')
+      expect(result).not.toContain('colwidth')
+      expect(result).not.toContain('onclick')
+      expect(result).not.toContain('style')
+    })
+    // END CUSTOM ADDITION
+
     it('htmlEncodeDiff keeps diff marker spans and strips XSS', () => {
       const dirty = '<p onclick="alert(1)">Safe</p><span class="diffadd">added</span><script>alert(1)</script>'
       const result = Utils.htmlEncodeDiff(dirty)

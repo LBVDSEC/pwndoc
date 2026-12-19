@@ -10,6 +10,8 @@ vi.mock('@/services/audit', () => ({
   default: {
     getAudits: vi.fn(),
     createAudit: vi.fn(),
+    parseIntake: vi.fn(),  // CUSTOM ADDITION
+    applyIntake: vi.fn(),  // CUSTOM ADDITION
     deleteAudit: vi.fn(),
     generateAuditReport: vi.fn()
   }
@@ -473,6 +475,168 @@ describe('Audits List Page', () => {
       expect(wrapper.vm.errors.language).toBe('Language required')
     })
   })
+
+  // BEGIN CUSTOM ADDITION
+  describe('intake form upload', () => {
+    const slot = { template: '<div><slot /></div>' }
+    const docx = () => new File(['fake'], 'intake.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+    const tick = () => new Promise(resolve => setTimeout(resolve, 20))
+    const dialog = { 'q-dialog': { template: '<div><slot /></div>', methods: { hide: vi.fn(), show: vi.fn() } } }
+
+    it('showsIntakeUploadForDefaultOnly', async () => {
+      const wrapper = createWrapper({ stubs: { 'q-dialog': slot, 'q-card': slot, 'q-card-section': slot, 'q-file': true } })
+      await tick()
+      wrapper.vm.currentAudit.type = 'default'
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('q-file-stub').exists()).toBe(true)
+      wrapper.vm.currentAudit.type = 'multi'
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('q-file-stub').exists()).toBe(false)
+    })
+
+    it('fillsNameAndLanguageFromIntake', async () => {
+      AuditService.parseIntake.mockResolvedValue({ data: { datas: { name: 'Klant - 1234', language: 'fr', formLocale: 'fr', warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      await wrapper.vm.onIntakeFile(docx())
+      expect(AuditService.parseIntake).toHaveBeenCalledWith(expect.stringMatching(/^data:/))
+      expect(wrapper.vm.currentAudit.name).toBe('Klant - 1234')
+      expect(wrapper.vm.currentAudit.language).toBe('fr')
+      expect(wrapper.vm.intakeData).toMatch(/^data:/)
+    })
+
+    it('keepsLanguageWhenIntakeLanguageUnavailable', async () => {
+      AuditService.parseIntake.mockResolvedValue({ data: { datas: { name: null, language: 'nl-NL', warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      wrapper.vm.currentAudit.name = 'Eigen naam'
+      wrapper.vm.currentAudit.language = 'en'
+      await wrapper.vm.onIntakeFile(docx())
+      expect(wrapper.vm.currentAudit.name).toBe('Eigen naam')
+      expect(wrapper.vm.currentAudit.language).toBe('en')
+    })
+
+    it('nextFormWithoutNameClearsPrefilledName', async () => {
+      AuditService.parseIntake
+        .mockResolvedValueOnce({ data: { datas: { name: 'Klant - 1', language: null, warnings: [] } } })
+        .mockResolvedValueOnce({ data: { datas: { name: null, language: null, warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      await wrapper.vm.onIntakeFile(docx())
+      expect(wrapper.vm.currentAudit.name).toBe('Klant - 1')
+      await wrapper.vm.onIntakeFile(docx())
+      expect(wrapper.vm.currentAudit.name).toBe('')
+    })
+
+    it('removingFileClearsPrefilledName', async () => {
+      AuditService.parseIntake.mockResolvedValue({ data: { datas: { name: 'Klant - 1', language: null, warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      await wrapper.vm.onIntakeFile(docx())
+      await wrapper.vm.onIntakeFile(null)
+      expect(wrapper.vm.currentAudit.name).toBe('')
+    })
+
+    it('removingFileKeepsNameTypedByUser', async () => {
+      AuditService.parseIntake.mockResolvedValue({ data: { datas: { name: 'Klant - 1', language: null, warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      await wrapper.vm.onIntakeFile(docx())
+      wrapper.vm.currentAudit.name = 'Eigen naam'
+      await wrapper.vm.onIntakeFile(null)
+      expect(wrapper.vm.currentAudit.name).toBe('Eigen naam')
+    })
+
+    it('clearsIntakeWhenParseFails', async () => {
+      AuditService.parseIntake.mockRejectedValue({ response: { data: { datas: 'Dit lijkt geen LBVD-intakeformulier (.docx)' } } })
+      const wrapper = createWrapper()
+      await tick()
+      await wrapper.vm.onIntakeFile(docx())
+      expect(wrapper.vm.intakeData).toBe('')
+      expect(wrapper.vm.intakeFile).toBe(null)
+      expect(Notify.create).toHaveBeenCalledWith(expect.objectContaining({ color: 'negative', message: expect.stringMatching(/intakeformulier/) }))
+    })
+
+    it('appliesIntakeAfterCreate', async () => {
+      AuditService.createAudit.mockResolvedValue({ data: { datas: { audit: { _id: 'new-audit-id' } } } })
+      AuditService.applyIntake.mockResolvedValue({ data: { datas: { warnings: ['Test intern/extern niet ingevuld'], created: { company: 'Klant' } } } })
+      const wrapper = createWrapper({ stubs: dialog })
+      await tick()
+      const push = vi.spyOn(wrapper.vm.$router, 'push')
+      Object.assign(wrapper.vm.currentAudit, { name: 'Klant - 1234', language: 'en', auditType: 'Web', type: 'default' })
+      wrapper.vm.intakeData = 'data:x;base64,AAAA'
+      await wrapper.vm.createAudit()
+      await tick()
+      expect(AuditService.createAudit).toHaveBeenCalledWith({ name: 'Klant - 1234', language: 'en', auditType: 'Web', type: 'default' })
+      expect(AuditService.applyIntake).toHaveBeenCalledWith('new-audit-id', 'data:x;base64,AAAA')
+      expect(Notify.create).toHaveBeenCalledWith(expect.objectContaining({ timeout: 0, message: expect.stringContaining('Test intern/extern niet ingevuld') }))
+      expect(Notify.create).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('Klant') }))
+      expect(push).toHaveBeenCalledWith('/audits/new-audit-id')
+    })
+
+    it('doesNotApplyForMultiAudit', async () => {
+      AuditService.createAudit.mockResolvedValue({ data: { datas: { audit: { _id: 'multi-id' } } } })
+      const wrapper = createWrapper({ stubs: dialog })
+      await tick()
+      Object.assign(wrapper.vm.currentAudit, { name: 'M', language: 'en', auditType: 'Multi Test', type: 'multi' })
+      wrapper.vm.intakeData = 'data:x;base64,AAAA'
+      await wrapper.vm.createAudit()
+      await tick()
+      expect(AuditService.applyIntake).not.toHaveBeenCalled()
+    })
+
+    it('navigatesEvenWhenApplyFails', async () => {
+      AuditService.createAudit.mockResolvedValue({ data: { datas: { audit: { _id: 'new-audit-id' } } } })
+      AuditService.applyIntake.mockRejectedValue({ response: { data: { datas: 'kapot' } } })
+      const wrapper = createWrapper({ stubs: dialog })
+      await tick()
+      const push = vi.spyOn(wrapper.vm.$router, 'push')
+      Object.assign(wrapper.vm.currentAudit, { name: 'Klant - 1234', language: 'en', auditType: 'Web', type: 'default' })
+      wrapper.vm.intakeData = 'data:x;base64,AAAA'
+      await wrapper.vm.createAudit()
+      await tick()
+      expect(Notify.create).toHaveBeenCalledWith(expect.objectContaining({ color: 'negative' }))
+      expect(push).toHaveBeenCalledWith('/audits/new-audit-id')
+    })
+
+    it('doesNotCreateWhileIntakeIsParsing', async () => {
+      const wrapper = createWrapper({ stubs: dialog })
+      await tick()
+      Object.assign(wrapper.vm.currentAudit, { name: 'X', language: 'en', auditType: 'Web', type: 'default' })
+      wrapper.vm.intakeLoading = true
+      await wrapper.vm.createAudit()
+      expect(AuditService.createAudit).not.toHaveBeenCalled()
+    })
+
+    it('ignoresStaleParseResponse', async () => {
+      let resolveFirst
+      AuditService.parseIntake.mockImplementationOnce(() => new Promise(r => { resolveFirst = r }))
+      AuditService.parseIntake.mockResolvedValueOnce({ data: { datas: { name: 'Tweede - 2', language: 'en', warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      const first = docx(), second = docx()
+      wrapper.vm.intakeFile = first
+      const p1 = wrapper.vm.onIntakeFile(first)
+      await tick()
+      wrapper.vm.intakeFile = second
+      await wrapper.vm.onIntakeFile(second)
+      resolveFirst({ data: { datas: { name: 'Eerste - 1', language: 'fr', warnings: [] } } })
+      await p1
+      expect(wrapper.vm.currentAudit.name).toBe('Tweede - 2')
+      expect(wrapper.vm.currentAudit.language).toBe('en')
+    })
+
+    it('cleanCurrentAuditClearsIntake', async () => {
+      const wrapper = createWrapper()
+      await tick()
+      wrapper.vm.intakeData = 'data:x;base64,AAAA'
+      wrapper.vm.intakeFile = docx()
+      wrapper.vm.cleanCurrentAudit()
+      expect(wrapper.vm.intakeData).toBe('')
+      expect(wrapper.vm.intakeFile).toBe(null)
+    })
+  })
+  // END CUSTOM ADDITION
 
   describe('deleteAudit', () => {
     it('should call AuditService.deleteAudit and refresh list on success', async () => {
