@@ -63,6 +63,7 @@ const L = {
  *   glyph: 'sym'|'text'
  *   dates: array of 4 strings
  *   titleContact: contact person in the title block (default 'K. Test')
+ *   project: project number in the title block (default '26.0001')
  *   coordinator, coordinatorEmail: coordinating contact (defaults: same person, k.test@example.org)
  *   bigXml: pad document.xml with this many bytes of whitespace
  *   raggedDays: days row covers one grid column less (like the real form)
@@ -72,7 +73,7 @@ function buildFakeIntake(o = {}) {
   const tpl = !!o.template
   const v = tpl
     ? {org: o.locale === 'en-US' ? 'Customer org' : 'Organisatie', contact: o.locale === 'en-US' ? 'Customer' : 'Persoon', project: '26.XXXX', authors: ['N. Projectleider - Projectleider'], pentester: '', email: '<e-mail>', contactLine: `${t.salutation} <Naam>`}
-    : {org: 'Testklant', contact: o.titleContact || 'K. Test', project: '26.0001', authors: ['A. Leider - Projectleider'], pentester: 'P. Tester', email: o.coordinatorEmail || 'k.test@example.org', contactLine: `${t.salutation} ${o.coordinator || 'K. Test'}`}
+    : {org: 'Testklant', contact: o.titleContact || 'K. Test', project: o.project || '26.0001', authors: ['A. Leider - Projectleider'], pentester: 'P. Tester', email: o.coordinatorEmail || 'k.test@example.org', contactLine: `${t.salutation} ${o.coordinator || 'K. Test'}`}
   const pick = (opts, i, glyph) => opts.map((label, j) => option(j === i, label, glyph))
   const g = o.glyph || 'sym'
   const dates = o.dates || (tpl ? [t.dateHolder, t.dateHolder, t.dateHolder, t.dateHolder] : ['30 november 2026', '1 december 2026', '2 december 2026', '-'])
