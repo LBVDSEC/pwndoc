@@ -226,6 +226,32 @@
                 >
                     <template v-slot:prepend><q-icon name="upload_file" /></template>
                 </q-file>
+                <q-select
+                v-if="currentAudit.type === 'default' && intakeCompanyName"
+                data-test="intake-company"
+                :label="$t('intakeCompany')"
+                :hint="$t('intakeCompanyHint')"
+                v-model="intakeCompanyId"
+                :options="intakeCompanyOptions"
+                emit-value
+                map-options
+                options-sanitize
+                use-input
+                input-debounce="0"
+                @filter="filterIntakeCompany"
+                outlined
+                dense
+                class="q-mb-md"
+                >
+                    <template v-slot:option="scope">
+                        <q-item v-bind="scope.itemProps">
+                            <q-item-section>
+                                <q-item-label>{{scope.opt.label}}</q-item-label>
+                                <q-item-label v-if="scope.opt.caption" caption>{{scope.opt.caption}}</q-item-label>
+                            </q-item-section>
+                        </q-item>
+                    </template>
+                </q-select>
                 <!-- END CUSTOM ADDITION -->
                 <q-input
                 :label="$t('name')+' *'"

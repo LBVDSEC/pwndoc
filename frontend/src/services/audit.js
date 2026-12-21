@@ -30,8 +30,9 @@ export default {
     return api.post('audits/intake/parse', {file: file})
   },
 
-  applyIntake: function(auditId, file) {
-    return api.post(`audits/${auditId}/intake`, {file: file})
+  // companyId: the company chosen in the dialog (an id or 'new'); left out to let the server decide
+  applyIntake: function(auditId, file, companyId) {
+    return api.post(`audits/${auditId}/intake`, companyId ? {file: file, companyId: companyId} : {file: file})
   // END CUSTOM ADDITION
   },
 

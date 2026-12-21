@@ -98,6 +98,18 @@ describe('AuditService', () => {
     })
   })
 
+  // BEGIN CUSTOM ADDITION
+  describe('applyIntake', () => {
+    it('sends the chosen company only when given', async () => {
+      api.post.mockResolvedValue({ data: {} })
+      await AuditService.applyIntake('a1', 'data:x', 'c1')
+      expect(api.post).toHaveBeenCalledWith('audits/a1/intake', { file: 'data:x', companyId: 'c1' })
+      await AuditService.applyIntake('a1', 'data:x')
+      expect(api.post).toHaveBeenLastCalledWith('audits/a1/intake', { file: 'data:x' })
+    })
+  })
+  // END CUSTOM ADDITION
+
   describe('createAudit', () => {
     it('should call the correct API endpoint with audit data', async () => {
       const auditData = { name: 'New Audit', type: 'default' }

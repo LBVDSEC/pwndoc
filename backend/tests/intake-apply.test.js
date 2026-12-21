@@ -71,6 +71,30 @@ module.exports = function() {
       expect(r.created.client).toMatch(/Intake/)
     })
 
+    it('usesChosenCompany', async () => {
+      const chosen = await Company.create({ name: 'Gekozen Klant Stichting' })
+      const id = await newAudit()
+      const r = await applyIntake(id, creator._id.toString(), proposal({ companyName: 'Gekozen Klantt', contactEmail: null }), { companyId: chosen._id.toString() })
+      expect((await Audit.findById(id)).company.toString()).toBe(chosen._id.toString())
+      expect(r.created.company).toBeUndefined()
+      expect(await Company.countDocuments({ name: /gekozen klantt/i })).toBe(0)
+    })
+
+    it('createsNewCompanyWhenChosen', async () => {
+      await Company.create({ name: 'Nieuwkeuze Klant' })
+      const id = await newAudit()
+      const r = await applyIntake(id, creator._id.toString(), proposal({ companyName: 'Nieuwkeuze Klantt', contactEmail: null }), { companyId: 'new' })
+      expect(r.created.company).toBe('Nieuwkeuze Klantt')
+    })
+
+    it('unknownChosenCompanyWarnsAndSetsNone', async () => {
+      const id = await newAudit()
+      const r = await applyIntake(id, creator._id.toString(), proposal({ companyName: 'Weg Klant', contactEmail: null }), { companyId: '000000000000000000000000' })
+      expect((await Audit.findById(id)).company).toBeFalsy()
+      expect(r.warnings.join(' ')).toMatch(/gekozen bedrijf/i)
+      expect(await Company.countDocuments({ name: 'Weg Klant' })).toBe(0)
+    })
+
     it('matchesCompanyCaseAndSpaces', async () => {
       await Company.create({ name: 'Bestaande  Klant BV' })
       const id = await newAudit()

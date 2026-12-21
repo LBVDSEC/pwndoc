@@ -66,7 +66,11 @@ export default {
             intakeData: '',
             intakeLoading: false,
             intakeSeq: 0,
-            intakePrefillName: ''  // name taken from the last form, cleared when another (or no) form replaces it
+            intakePrefillName: '',  // name taken from the last form, cleared when another (or no) form replaces it
+            intakeCompanyName: '',  // company name in the form
+            intakeCompanySuggestions: [],  // existing companies that look like it, best first
+            intakeCompanyId: null,  // the choice: an existing company id, or 'new'
+            intakeCompanyFilter: ''
             // END CUSTOM ADDITION
         }
     },
@@ -92,6 +96,16 @@ export default {
     },
 
     computed: {
+        // BEGIN CUSTOM ADDITION: company choice for an intake form
+        intakeCompanyOptions: function() {
+            var suggested = (this.intakeCompanySuggestions || []).map(c => ({ value: c._id, label: c.name, caption: $t('intakeSimilarCompany') }))
+            var taken = new Set(suggested.map(o => o.value))
+            var rest = (this.companies || []).filter(c => c._id && !taken.has(c._id)).map(c => ({ value: c._id, label: c.name }))
+            var options = [...suggested, { value: 'new', label: `${$t('intakeNewCompany')}: ${this.intakeCompanyName}` }, ...rest]
+            var f = (this.intakeCompanyFilter || '').toLowerCase()
+            return f ? options.filter(o => o.value === this.intakeCompanyId || o.label.toLowerCase().includes(f)) : options
+        },
+        // END CUSTOM ADDITION
         modalAuditTypes: function() {
             return this.auditTypes.filter(type => type.stage === this.currentAudit.type)
         },
@@ -211,11 +225,12 @@ export default {
                 return;
 
             var intakeData = this.currentAudit.type === 'default' ? this.intakeData : ''  // CUSTOM ADDITION
+            var intakeCompanyId = this.intakeCompanyName ? this.intakeCompanyId : null  // CUSTOM ADDITION
             return AuditService.createAudit(this.currentAudit)
             .then(async (response) => {
                 var auditId = response.data.datas.audit._id
                 this.$refs.createModal.hide();
-                if (intakeData) await this.applyIntake(auditId, intakeData)  // CUSTOM ADDITION
+                if (intakeData) await this.applyIntake(auditId, intakeData, intakeCompanyId)  // CUSTOM ADDITION
                 this.$router.push("/audits/" + auditId)
             })
             .catch((err) => {
@@ -343,6 +358,7 @@ export default {
             this.intakeData = ''
             if (this.intakePrefillName && this.currentAudit.name === this.intakePrefillName) this.currentAudit.name = ''
             this.intakePrefillName = ''
+            this.resetIntakeCompany()
             var seq = this.intakeSeq = (this.intakeSeq || 0) + 1  // a newer file makes this response stale
             if (!file) { this.intakeLoading = false; return }
             this.intakeLoading = true
@@ -353,6 +369,11 @@ export default {
                 var parsed = response.data.datas
                 this.intakeData = data
                 if (parsed.name) this.currentAudit.name = this.intakePrefillName = parsed.name
+                if (parsed.companyName) {
+                    this.intakeCompanyName = parsed.companyName
+                    this.intakeCompanySuggestions = Array.isArray(parsed.companySuggestions) ? parsed.companySuggestions : []
+                    this.intakeCompanyId = this.intakeCompanySuggestions.length ? this.intakeCompanySuggestions[0]._id : 'new'
+                }
                 if (parsed.language && (this.languages || []).some(l => l.locale === parsed.language))
                     this.currentAudit.language = parsed.language
             } catch (err) {
@@ -370,9 +391,20 @@ export default {
             }
         },
 
-        applyIntake: async function(auditId, data) {
+        resetIntakeCompany: function() {
+            this.intakeCompanyName = ''
+            this.intakeCompanySuggestions = []
+            this.intakeCompanyId = null
+            this.intakeCompanyFilter = ''
+        },
+
+        filterIntakeCompany: function(val, update) {
+            update(() => { this.intakeCompanyFilter = val })
+        },
+
+        applyIntake: async function(auditId, data, companyId) {
             try {
-                var response = await AuditService.applyIntake(auditId, data)
+                var response = companyId ? await AuditService.applyIntake(auditId, data, companyId) : await AuditService.applyIntake(auditId, data)
                 var result = response.data.datas || {}
                 var lines = []
                 if (result.created && result.created.company) lines.push(`${$t('msg.intakeCompanyCreated')}: ${result.created.company}`)
@@ -411,6 +443,7 @@ export default {
             this.intakeFile = null;  // CUSTOM ADDITION
             this.intakeData = '';  // CUSTOM ADDITION
             this.intakePrefillName = '';  // CUSTOM ADDITION
+            this.resetIntakeCompany();  // CUSTOM ADDITION
             this.currentAudit.name = '';
             this.currentAudit.auditType = '';
             this.currentAudit.type = 'default';
