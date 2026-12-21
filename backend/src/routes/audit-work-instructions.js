@@ -73,6 +73,7 @@ module.exports = function(app, io) {
                 companyName: data.companyName,
                 dateText: formatDutchDate(now),
                 userName: user ? `${user.firstname} ${user.lastname}` : '',
+                performers: data.performers,
                 nodes: data.wi.nodes
             })
             res.set('Content-Type', 'application/pdf')
