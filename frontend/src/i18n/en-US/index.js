@@ -656,6 +656,10 @@ export default {
     resultsPerPage: 'Results per page:',
     createAudit: 'Create Audit',
     uploadIntakeForm: 'Upload intake form (.docx)',  // CUSTOM ADDITION
+    intakeCompany: 'Company',  // CUSTOM ADDITION
+    intakeCompanyHint: 'Check that this is the right company before creating the audit',  // CUSTOM ADDITION
+    intakeSimilarCompany: 'Similar to the name in the intake form',  // CUSTOM ADDITION
+    intakeNewCompany: 'Create new company',  // CUSTOM ADDITION
     name: 'Name',
     shortName: 'Short name',
     selectAssessment: 'Select Assessment',

@@ -557,6 +557,67 @@ describe('Audits List Page', () => {
       expect(Notify.create).toHaveBeenCalledWith(expect.objectContaining({ color: 'negative', message: expect.stringMatching(/intakeformulier/) }))
     })
 
+    it('preselectsSimilarCompanyFromIntake', async () => {
+      AuditService.parseIntake.mockResolvedValue({ data: { datas: { name: 'Klant - 1', language: null, companyName: 'Klant', warnings: [],
+        companySuggestions: [{ _id: 'c1', name: 'Stichting Klantt', exact: false, score: 0.9 }] } } })
+      const wrapper = createWrapper()
+      await tick()
+      wrapper.vm.companies = [{ _id: 'c1', name: 'Stichting Klantt' }, { _id: 'c2', name: 'Ander Bedrijf' }]
+      await wrapper.vm.onIntakeFile(docx())
+      expect(wrapper.vm.intakeCompanyName).toBe('Klant')
+      expect(wrapper.vm.intakeCompanyId).toBe('c1')
+      const values = wrapper.vm.intakeCompanyOptions.map(o => o.value)
+      expect(values[0]).toBe('c1')
+      expect(values).toContain('new')
+      expect(values).toContain('c2')
+      expect(values.filter(v => v === 'c1').length).toBe(1)
+    })
+
+    it('defaultsToNewCompanyWithoutSuggestion', async () => {
+      AuditService.parseIntake.mockResolvedValue({ data: { datas: { name: 'Klant - 1', language: null, companyName: 'Nieuwe Klant', companySuggestions: [], warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      await wrapper.vm.onIntakeFile(docx())
+      expect(wrapper.vm.intakeCompanyId).toBe('new')
+      expect(wrapper.vm.intakeCompanyOptions.find(o => o.value === 'new').label).toContain('Nieuwe Klant')
+    })
+
+    it('removingFileClearsCompanyChoice', async () => {
+      AuditService.parseIntake.mockResolvedValue({ data: { datas: { name: 'Klant - 1', language: null, companyName: 'Klant', companySuggestions: [], warnings: [] } } })
+      const wrapper = createWrapper()
+      await tick()
+      await wrapper.vm.onIntakeFile(docx())
+      await wrapper.vm.onIntakeFile(null)
+      expect(wrapper.vm.intakeCompanyName).toBe('')
+      expect(wrapper.vm.intakeCompanyId).toBe(null)
+    })
+
+    it('showsCompanyChoiceOnlyWithIntakeCompany', async () => {
+      const wrapper = createWrapper({ stubs: { 'q-dialog': slot, 'q-card': slot, 'q-card-section': slot, 'q-file': true } })
+      await tick()
+      wrapper.vm.currentAudit.type = 'default'
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-test="intake-company"]').exists()).toBe(false)
+      wrapper.vm.intakeCompanyName = 'Klant'
+      wrapper.vm.intakeCompanyId = 'new'
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-test="intake-company"]').exists()).toBe(true)
+    })
+
+    it('appliesIntakeWithChosenCompany', async () => {
+      AuditService.createAudit.mockResolvedValue({ data: { datas: { audit: { _id: 'new-audit-id' } } } })
+      AuditService.applyIntake.mockResolvedValue({ data: { datas: { warnings: [], created: {} } } })
+      const wrapper = createWrapper({ stubs: dialog })
+      await tick()
+      Object.assign(wrapper.vm.currentAudit, { name: 'Klant - 1', language: 'en', auditType: 'Web', type: 'default' })
+      wrapper.vm.intakeData = 'data:x;base64,AAAA'
+      wrapper.vm.intakeCompanyName = 'Klant'
+      wrapper.vm.intakeCompanyId = 'c1'
+      await wrapper.vm.createAudit()
+      await tick()
+      expect(AuditService.applyIntake).toHaveBeenCalledWith('new-audit-id', 'data:x;base64,AAAA', 'c1')
+    })
+
     it('appliesIntakeAfterCreate', async () => {
       AuditService.createAudit.mockResolvedValue({ data: { datas: { audit: { _id: 'new-audit-id' } } } })
       AuditService.applyIntake.mockResolvedValue({ data: { datas: { warnings: ['Test intern/extern niet ingevuld'], created: { company: 'Klant' } } } })

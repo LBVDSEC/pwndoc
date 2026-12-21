@@ -54,7 +54,13 @@ async function applyIntake(auditId, userId, proposal, options = {}) {
 
   /* company */
   let company = null
-  if (p.companyName) {
+  // options.companyId: the choice from the Create Audit dialog: an existing company id, or 'new'
+  const chosen = options.companyId
+  if (chosen && chosen !== 'new') {
+    company = mongoose.Types.ObjectId.isValid(chosen) ? await Company.findById(chosen, '_id name') : null
+    if (company) update.company = company._id
+    else warnings.push('Het gekozen bedrijf bestaat niet meer; vul het bedrijf zelf in')
+  } else if (p.companyName) {
     const wanted = norm(p.companyName)
     const all = await Company.find({}, '_id name')
     company = all.find(c => norm(c.name) === wanted) || null

@@ -47,6 +47,7 @@ require('./report-filename.test')()  // CUSTOM ADDITION
 require('./report-filters-custom.test')()  // CUSTOM ADDITION
 require('./restart-numbering.test')()  // CUSTOM ADDITION
 require('./intake-parser.test')()  // CUSTOM ADDITION
+require('./intake-company.test')()  // CUSTOM ADDITION
 require('./intake-routes.test')(request, app)  // CUSTOM ADDITION
 require('./intake-apply.test')()  // CUSTOM ADDITION
 require('./update-all-race.test')()  // CUSTOM ADDITION

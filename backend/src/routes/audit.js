@@ -10,6 +10,8 @@ module.exports = function(app, io) {
     var { buildReportFilename } = require('../lib/custom/report-filename');  // CUSTOM ADDITION
     var intakeParser = require('../lib/custom/intake-parser');  // CUSTOM ADDITION
     var intakeApply = require('../lib/custom/intake-apply');  // CUSTOM ADDITION
+    var intakeCompany = require('../lib/custom/intake-company');  // CUSTOM ADDITION
+    var Company = require('mongoose').model('Company');  // CUSTOM ADDITION
 
     /* ### AUDITS LIST ### */
 
@@ -109,13 +111,19 @@ module.exports = function(app, io) {
         return Buffer.from(file, 'base64')
     }
 
-    app.post("/api/audits/intake/parse", acl.hasPermission('audits:create'), function(req, res) {
+    app.post("/api/audits/intake/parse", acl.hasPermission('audits:create'), async function(req, res) {
         try {
             var proposal = intakeParser.parseIntake(intakeBuffer(req.body))
+            // existing companies that look like the form's, for the choice in the dialog (only for who may read companies)
+            var companySuggestions = proposal.companyName && acl.isAllowed(req.decodedToken.roles, 'companies:read')
+                ? intakeCompany.companySuggestions(proposal.companyName, await Company.find({}, '_id name'))
+                : []
             Response.Ok(res, {
                 name: intakeParser.suggestedName(proposal),
                 language: proposal.language,
                 formLocale: proposal.formLocale,
+                companyName: proposal.companyName || null,
+                companySuggestions: companySuggestions,
                 warnings: proposal.warnings
             })
         } catch (err) {
@@ -125,9 +133,14 @@ module.exports = function(app, io) {
 
     app.post("/api/audits/:auditId/intake", acl.hasPermission('audits:update'), async function(req, res) {
         try {
+            var companyId = req.body.companyId
+            if (companyId !== undefined && companyId !== null && companyId !== '' && companyId !== 'new' &&
+                !(typeof companyId === 'string' && /^[a-f0-9]{24}$/i.test(companyId)))
+                throw {fn: 'BadParameters', message: 'Ongeldig bedrijf gekozen'}
             var proposal = intakeParser.parseIntake(intakeBuffer(req.body))
             var result = await intakeApply.applyIntake(req.params.auditId, req.decodedToken.id, proposal, {
-                isAdmin: acl.isAllowed(req.decodedToken.roles, 'audits:update-all')
+                isAdmin: acl.isAllowed(req.decodedToken.roles, 'audits:update-all'),
+                companyId: companyId || undefined
             })
             io.to(req.params.auditId).emit('updateAudit');
             Response.Ok(res, result)

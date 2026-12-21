@@ -31,6 +31,16 @@ module.exports = function(request, app) {
       expect(r.body.datas.tables).toBeUndefined()
     })
 
+    it('parseSuggestsSimilarCompany', async () => {
+      const Company = mongoose.model('Company')
+      const c = await Company.create({ name: 'Stichting Testklantt' })
+      const r = await auth(request(app).post('/api/audits/intake/parse')).send({ file: b64(buildFakeIntake({ locale: 'nl-NL' })) })
+      expect(r.status).toBe(200)
+      expect(r.body.datas.companyName).toBe('Testklant')
+      expect(r.body.datas.companySuggestions[0]).toEqual(expect.objectContaining({ _id: c._id.toString(), name: 'Stichting Testklantt', exact: false }))
+      await Company.deleteOne({ _id: c._id })
+    })
+
     it('parseAcceptsDataUrlPrefix', async () => {
       const file = 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,' + b64(buildFakeIntake({ locale: 'en-US', lang: 1 }))
       const r = await auth(request(app).post('/api/audits/intake/parse')).send({ file })
@@ -64,6 +74,17 @@ module.exports = function(request, app) {
     it('applyUnknownAuditIs404', async () => {
       const r = await auth(request(app).post('/api/audits/000000000000000000000000/intake')).send({ file: b64(buildFakeIntake()) })
       expect(r.status).toBe(404)
+    })
+
+    it('applyUsesChosenCompany', async () => {
+      const admin = await mongoose.model('User').findOne({ username: 'admin' })
+      const chosen = await mongoose.model('Company').create({ name: 'Route Gekozen' })
+      const doc = await new (mongoose.model('Audit'))({ name: 'Keuze', language: 'nl-NL', auditType: 'Pentest', creator: admin._id }).save()
+      const r = await auth(request(app).post(`/api/audits/${doc._id}/intake`)).send({ file: b64(buildFakeIntake({ locale: 'nl-NL' })), companyId: chosen._id.toString() })
+      expect(r.status).toBe(200)
+      expect((await mongoose.model('Audit').findById(doc._id)).company.toString()).toBe(chosen._id.toString())
+      const bad = await auth(request(app).post(`/api/audits/${doc._id}/intake`)).send({ file: b64(buildFakeIntake({ locale: 'nl-NL' })), companyId: { $ne: null } })
+      expect(bad.status).toBe(422)
     })
 
     it('applyFillsAudit', async () => {
