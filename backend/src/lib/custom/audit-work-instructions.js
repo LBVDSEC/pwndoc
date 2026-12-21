@@ -146,13 +146,21 @@ async function setAll(auditId, checked, ctx) {
 async function getForPdf(auditId, wiId, ctx) {
     assertId(wiId, 'Work instruction')
     const audit = await Audit().findOne(readFilter(auditId, ctx))
-        .select('name company workInstructions')
+        .select('name company creator collaborators workInstructions')
         .populate('company', 'name')
+        .populate('creator', 'firstname lastname')
+        .populate('collaborators', 'firstname lastname')
         .lean()
     if (!audit) throw notFound()
     const wi = (audit.workInstructions || []).find(w => String(w._id) === String(wiId))
     if (!wi) throw notFound('Work instruction not found')
-    return {wi, auditName: audit.name, companyName: audit.company ? audit.company.name : ''}
+    // Creator first, then collaborators; deleted users drop out, duplicates are skipped
+    const performers = []
+    ;[audit.creator, ...(audit.collaborators || [])].forEach(u => {
+        const name = u && u.firstname !== undefined ? `${u.firstname || ''} ${u.lastname || ''}`.trim() : ''
+        if (name && !performers.includes(name)) performers.push(name)
+    })
+    return {wi, auditName: audit.name, companyName: audit.company ? audit.company.name : '', performers}
 }
 
 module.exports = { list, available, add, remove, setItems, setAll, getForPdf }
