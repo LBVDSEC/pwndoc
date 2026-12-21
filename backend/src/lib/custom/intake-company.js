@@ -3,12 +3,13 @@
 // can pick the right one instead of getting a near-duplicate ("Voorbeeld Centrum" vs "Stichting Voorbeelde Centrum").
 // Nothing is linked automatically on a near match: the choice is made in the Create Audit dialog.
 
-const LEGAL_FORMS = new Set(['stichting', 'vereniging', 'bv', 'nv', 'vof', 'cooperatie', 'ua', 'the', 'de', 'het'])
+const LEGAL_FORMS = new Set(['stichting', 'vereniging', 'bv', 'nv', 'vof', 'cooperatie', 'ua'])
+const MAX_NAME = 200  // a company name is never longer; keeps matching cheap for odd input
 const MIN_SCORE = 0.75
 const MAX_SUGGESTIONS = 5
 
 function companyKey(name) {
-  return String(name || '')
+  return String(name || '').slice(0, MAX_NAME)
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/\b([a-z])\.\s?([a-z])\.?(?=\s|$)/g, '$1$2')  // b.v. / n.v. / u.a. -> bv / nv / ua

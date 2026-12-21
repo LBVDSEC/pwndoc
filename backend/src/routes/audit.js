@@ -140,7 +140,8 @@ module.exports = function(app, io) {
             var proposal = intakeParser.parseIntake(intakeBuffer(req.body))
             var result = await intakeApply.applyIntake(req.params.auditId, req.decodedToken.id, proposal, {
                 isAdmin: acl.isAllowed(req.decodedToken.roles, 'audits:update-all'),
-                companyId: companyId || undefined
+                // picking an existing company by id needs the right to read companies (as the suggestions do)
+                companyId: companyId && (companyId === 'new' || acl.isAllowed(req.decodedToken.roles, 'companies:read')) ? companyId : undefined
             })
             io.to(req.params.auditId).emit('updateAudit');
             Response.Ok(res, result)

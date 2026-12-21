@@ -28,6 +28,19 @@ module.exports = function() {
       expect(s[0].exact).toBe(true)
     })
 
+    it('handlesVeryLongNameQuickly', () => {
+      const start = Date.now()
+      const many = Array.from({ length: 300 }, (_, i) => ({ _id: String(i), name: 'Bedrijf ' + i }))
+      expect(Array.isArray(companySuggestions('x'.repeat(200000), many))).toBe(true)
+      expect(Date.now() - start).toBeLessThan(1000)
+    })
+
+    it('keepsArticlesInTheName', () => {
+      // "De Voorbeeldbank" is not the same company as "Voorbeeldbank"
+      const s = companySuggestions('Voorbeeldbank', [{ _id: 'x', name: 'De Voorbeeldbank' }])
+      expect(s.length ? s[0].exact : false).toBe(false)
+    })
+
     it('suggestsNothingForUnrelatedName', () => {
       expect(companySuggestions('Waterschap Fictiefland', list)).toEqual([])
       expect(companySuggestions('', list)).toEqual([])
