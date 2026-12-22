@@ -1285,6 +1285,40 @@ module.exports = function () {
         expect(rendered.findings[0].cvss4.cellColor).toContain('4A86E8')
       })
 
+      // BEGIN CUSTOM ADDITION
+      it('Generates a finding that only has a CVSS 4.0 score', async () => {
+        var loader = loadReportGenerator()
+        var audit = buildAuditFixture()
+        audit.findings = [{ identifier: 1, title: 'V4 only', cvssv4: 'CVSS:4.0/AV:N/AC:L' }]
+        await loader.reportGenerator.generateDoc(audit)
+        var finding = loader.getCapturedData().findings[0]
+        expect(finding.cvss).toEqual(expect.objectContaining({ score: '9.0', version: '4.0', baseSeverity: 'High', vectorString: 'CVSS:4.0/AV:N/AC:L' }))
+        expect(finding.cvssObj.AV).toBe('Network')
+      })
+
+      it('Generates a finding without any CVSS score as severity None', async () => {
+        var loader = loadReportGenerator()
+        var audit = buildAuditFixture()
+        audit.findings = [{ identifier: 1, title: 'No score' }]
+        await loader.reportGenerator.generateDoc(audit)
+        // vectorString must be a string: the CVSSlink filter in the templates calls replace() on it
+        expect(loader.getCapturedData().findings[0].cvss).toEqual(expect.objectContaining({ score: 0, baseMetricScore: 0, baseSeverity: 'None', vectorString: '' }))
+      })
+
+      it('Uses the CVSS 3 score when CVSS 4 scoring is disabled', async () => {
+        var loader = loadReportGenerator()
+        var audit = buildAuditFixture()
+        audit.findings = [{ identifier: 1, title: 'Both', cvssv3: 'CVSS:3.1/AV:N', cvssv4: 'CVSS:4.0/AV:N' }]
+        baseSettings.report.public.scoringMethods.CVSS4 = false
+        try {
+          await loader.reportGenerator.generateDoc(audit)
+        } finally {
+          baseSettings.report.public.scoringMethods.CVSS4 = true
+        }
+        expect(loader.getCapturedData().findings[0].cvss).toEqual(expect.objectContaining({ score: '6.0', version: '3.1' }))
+      })
+      // END CUSTOM ADDITION
+
       it('Falls back when custom filters are missing and image module initialization fails', async () => {
         var loader = loadReportGenerator({ throwImageModule: true })
         var buffer = await loader.reportGenerator.generateDoc(buildAuditFixture())

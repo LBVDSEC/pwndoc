@@ -764,12 +764,15 @@ async function prepAuditData(data, settings) {
         }
 
         // START CUSTOM ADDITION
-        tmpFinding.hasCVSS4 = finding.cvssv4 && finding.cvssv4.startsWith('CVSS:4.0');
+        // cvss/cvss4 are only set when the finding has a valid vector and that scoring method is enabled
+        tmpFinding.hasCVSS4 = !!(tmpFinding.cvss4 && finding.cvssv4.startsWith('CVSS:4.0'));
 
-        tmpFinding.cvss.score = tmpFinding.cvss.baseMetricScore;
-        tmpFinding.cvss.version = '3.1';
-        tmpFinding.cvss3 = tmpFinding.cvss;
-        tmpFinding.cvss3Obj = tmpFinding.cvssObj;
+        if (tmpFinding.cvss) {
+            tmpFinding.cvss.score = tmpFinding.cvss.baseMetricScore;
+            tmpFinding.cvss.version = '3.1';
+            tmpFinding.cvss3 = tmpFinding.cvss;
+            tmpFinding.cvss3Obj = tmpFinding.cvssObj;
+        }
         if (tmpFinding.hasCVSS4) {  // Use cvss4 by default. TODO: Use default (configured) cvss version instead of cvss4.
             tmpFinding.cvss = tmpFinding.cvss4;
             tmpFinding.cvss.score = tmpFinding.cvss.baseScore;
@@ -777,8 +780,9 @@ async function prepAuditData(data, settings) {
             tmpFinding.cvssObj = tmpFinding.cvss4Obj;
         }
 
-        if (!('cvss' in tmpFinding)) {  // Make sure the finding always has at least a baseMetricScore and baseSeverity, to prevent issues elsewhere in filters.
+        if (!tmpFinding.cvss) {  // Make sure the finding always has at least a baseMetricScore and baseSeverity, to prevent issues elsewhere in filters.
             tmpFinding.cvss = {
+                vectorString: '',
                 score: 0.0, 
                 baseMetricScore: 0.0,
                 baseSeverity: 'None',
