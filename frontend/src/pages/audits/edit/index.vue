@@ -312,16 +312,20 @@
 													</i>
 												</q-item-section>
 												<!-- END CUSTOM ADDITION -->
-												<q-item-section side>
+												<!-- BEGIN CUSTOM ADDITION: actual scores instead of a letter, CVSS 4.0 and 3.x below each other -->
+												<q-item-section side :data-testid="`finding-cvss-${finding._id}`">
 													<q-chip
+														v-for="score in getFindingCvssScores(finding)"
+														:key="score.label"
 														class="text-white"
 														size="sm"
 														square
-														:style="`background: ${getFindingColor(finding)}`"
+														:style="`background: ${score.color}; margin-top: 1px; margin-bottom: 1px`"
 													>
-														{{ getFindingCvssScoreForDisplay(finding) }}  <!-- CUSTOM ADDITION: Changed from letter to actual score -->
+														{{ score.label }}
 													</q-chip>
 												</q-item-section>
+												<!-- END CUSTOM ADDITION -->
 												<q-item-section>
 													<span>{{finding.title}}</span>
 												</q-item-section>
@@ -742,8 +746,8 @@ export default {
 			this.drawerOpen = false
 		},
 
-		getFindingColor: function(finding) {
-			let severity = this.getFindingSeverity(finding)
+		getFindingColor: function(finding, cvssVersion) {  // CUSTOM ADDITION: cvssVersion
+			let severity = this.getFindingSeverity(finding, cvssVersion)
 
 			if(this.$settings.report) {
 				const severityColorName = `${severity.toLowerCase()}Color`;
@@ -767,44 +771,34 @@ export default {
 		},
 
 		// BEGIN CUSTOM ADDITION
-		getFindingCvssScore: function(finding, cvssVersion) {
-			let cvss = null
-
+		// cvssVersion: 3 or 4; without it CVSS 4.0 is used when filled in, otherwise CVSS 3.x
+		getFindingCvss: function(finding, cvssVersion) {
 			try {
-				if (this.$settings.report.public.scoringMethods.CVSS4 && finding.cvssv4) {
-					cvss = new Cvss4P0(finding.cvssv4).createJsonSchema()
-				} else if (this.$settings.report.public.scoringMethods.CVSS3 && finding.cvssv3) {
-					cvss = new Cvss3P1(finding.cvssv3).createJsonSchema()
-				}
+				const methods = this.$settings.report.public.scoringMethods
+				if (cvssVersion !== 3 && methods.CVSS4 && finding.cvssv4)
+					return new Cvss4P0(finding.cvssv4).createJsonSchema()
+				if (cvssVersion !== 4 && methods.CVSS3 && finding.cvssv3)
+					return new Cvss3P1(finding.cvssv3).createJsonSchema()
 			} catch (err) {
 				// Invalid CVSS format — ignore and treat as no CVSS
-				return 0;
 			}
-			if (cvss && typeof cvss.baseScore === 'number')
-				return cvss.baseScore;
-			return 0;
+			return null
 		},
 
-		getFindingCvssScoreForDisplay: function(finding, cvssVersion) {
-			let score = this.getFindingCvssScore(finding, cvssVersion);
-			return (score > 0) ? score : 'N';
+		// The scores shown in the findings list: one per filled in CVSS version, or a single N when there is nothing to show
+		getFindingCvssScores: function(finding) {
+			const scores = [4, 3]
+				.map(version => ({ version, score: (this.getFindingCvss(finding, version) || {}).baseScore }))
+				.filter(s => typeof s.score === 'number' && !isNaN(s.score))
+			if (!scores.some(s => s.score > 0))
+				return [{ label: 'N', color: this.getFindingColor(finding) }]
+			return scores.map(s => ({ label: `v${s.version} ${s.score.toFixed(1)}`, color: this.getFindingColor(finding, s.version) }))
 		},
 		// END CUSTOM ADDITION
 
-		getFindingSeverity: function(finding) {
+		getFindingSeverity: function(finding, cvssVersion) {  // CUSTOM ADDITION: cvssVersion
 			let severity = "None"
-			let cvss = null
-
-			try {
-				if (this.$settings.report.public.scoringMethods.CVSS4 && finding.cvssv4) {
-					cvss = new Cvss4P0(finding.cvssv4).createJsonSchema()
-				} else if (this.$settings.report.public.scoringMethods.CVSS3 && finding.cvssv3) {
-					cvss = new Cvss3P1(finding.cvssv3).createJsonSchema()
-				}
-			} catch (err) {
-				// Invalid CVSS format — ignore and treat as no CVSS
-				cvss = null
-			}
+			let cvss = this.getFindingCvss(finding, cvssVersion)
 
 			if (cvss && typeof cvss.baseScore === 'number' && cvss.baseScore >= 0) {
 				severity = cvss.baseSeverity
@@ -814,9 +808,9 @@ export default {
 
 				if (sortOption) {
 					if (sortOption.sortValue === "cvssEnvironmentalScore")
-						severity = cvss.environmentalSeverity
+						severity = cvss.environmentalSeverity || severity
 					else if (sortOption.sortValue === "cvssTemporalScore")
-						severity = cvss.temporalSeverity
+						severity = cvss.temporalSeverity || severity
 				}
 			}
 			return severity.charAt(0).toUpperCase() + severity.slice(1).toLowerCase();
