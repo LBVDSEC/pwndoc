@@ -312,7 +312,7 @@
 													</i>
 												</q-item-section>
 												<!-- END CUSTOM ADDITION -->
-												<!-- BEGIN CUSTOM ADDITION: actual score instead of a letter, with its CVSS version -->
+												<!-- BEGIN CUSTOM ADDITION: actual score instead of a letter, tagged v3 when it is not CVSS 4.0 -->
 												<q-item-section side :data-testid="`finding-cvss-${finding._id}`">
 													<q-chip
 														class="text-white"
@@ -786,10 +786,11 @@ export default {
 			return null
 		},
 
-		// "v4 7.2" or "v3 7.8", or N without a score above 0
+		// "7.2" for CVSS 4.0, "7.8 v3" while only CVSS 3.x is filled in, or N without a score above 0
 		getFindingCvssLabel: function(finding) {
 			const cvss = this.getFindingCvss(finding)
-			return cvss && cvss.baseScore > 0 ? `${this.usesCvss4(finding) ? 'v4' : 'v3'} ${cvss.baseScore.toFixed(1)}` : 'N'
+			if (!cvss || !(cvss.baseScore > 0)) return 'N'
+			return cvss.baseScore.toFixed(1) + (this.usesCvss4(finding) ? '' : ' v3')
 		},
 		// END CUSTOM ADDITION
 

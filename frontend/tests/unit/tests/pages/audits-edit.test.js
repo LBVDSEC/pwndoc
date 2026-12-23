@@ -832,12 +832,12 @@ describe('Audit Edit Page', () => {
     }
 
     it('shows only CVSS 4.0 when both are filled in', async () => {
-      expect(await score({ cvssv3: v3, cvssv4: v4 })).toEqual(['v4 9.8', 'black'])
+      expect(await score({ cvssv3: v3, cvssv4: v4 })).toEqual(['9.8', 'black'])
     })
 
     it('shows CVSS 3 when CVSS 4.0 is not filled in', async () => {
-      expect(await score({ cvssv3: v3 })).toEqual(['v3 7.5', 'red'])
-      expect(await score({ cvssv3: v3, cvssv4: '' })).toEqual(['v3 7.5', 'red'])
+      expect(await score({ cvssv3: v3 })).toEqual(['7.5 v3', 'red'])
+      expect(await score({ cvssv3: v3, cvssv4: '' })).toEqual(['7.5 v3', 'red'])
     })
 
     it('shows N without any score', async () => {
@@ -845,7 +845,7 @@ describe('Audit Edit Page', () => {
     })
 
     it('ignores a scoring method that is disabled', async () => {
-      expect(await score({ cvssv3: v3, cvssv4: v4 }, withMethods(true, false))).toEqual(['v3 7.5', 'red'])
+      expect(await score({ cvssv3: v3, cvssv4: v4 }, withMethods(true, false))).toEqual(['7.5 v3', 'red'])
     })
 
     it('uses the base severity when a version has no environmental severity', async () => {
@@ -866,7 +866,7 @@ describe('Audit Edit Page', () => {
       const wrapper = await createWrapper({ ...withMethods(true, true), stubs: { 'q-chip': { template: '<span class="chip"><slot /></span>' } } })
       await flushPromises()
       const text = wrapper.findAll('[data-testid="finding-cvss-f1"] .chip').map(c => c.text())
-      expect(text).toEqual(['v4 9.8'])
+      expect(text).toEqual(['9.8'])
     })
   })
   // END CUSTOM ADDITION
