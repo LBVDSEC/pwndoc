@@ -109,11 +109,24 @@ function formatDutchDate(date) {
     return `${p.day}-${p.month}-${p.year}`
 }
 
-function pdfFilename(name, date) {
-    const p = amsterdamParts(date)
-    const slug = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    return `work-instruction-${slug ? slug + '-' : ''}${p.year}-${p.month}-${p.day}.pdf`
+// "1.5 - Work Instruction Azure.md" -> "Work-Instruction-Azure-v1.5.pdf"
+// The source file goes first: the library name can still carry the old version after a new file is uploaded.
+function pdfFilename(name, sourceFilename) {
+    let rest = String(sourceFilename || '').replace(/\.(md|markdown|txt)$/i, '') || String(name || '')
+    let version = ''
+    const takeVersion = regex => {
+        const match = !version && rest.match(regex)
+        if (match) {
+            version = match[1]
+            rest = rest.replace(regex, '')
+        }
+    }
+    takeVersion(/^\s*v?(\d+(?:\.\d+)+)(?=[\s_-]|$)/i)
+    takeVersion(/[\s_-]v?(\d+(?:\.\d+)+)\s*$/i)
+    const subject = rest.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+        .replace(/^work-?instruction(-|$)/i, '')
+    return ['Work-Instruction', subject, version && `v${version}`].filter(Boolean).join('-') + '.pdf'
 }
 
 const fmt = (n) => (Math.round(n * 100) / 100).toString()

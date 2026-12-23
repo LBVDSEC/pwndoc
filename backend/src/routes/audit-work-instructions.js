@@ -77,7 +77,7 @@ module.exports = function(app, io) {
                 nodes: data.wi.nodes
             })
             res.set('Content-Type', 'application/pdf')
-            Response.SendFile(res, pdfFilename(data.wi.name, now), pdf)
+            Response.SendFile(res, pdfFilename(data.wi.name, data.wi.sourceFilename), pdf)
         }
         catch (err) {
             Response.Internal(res, err)
