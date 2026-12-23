@@ -312,17 +312,15 @@
 													</i>
 												</q-item-section>
 												<!-- END CUSTOM ADDITION -->
-												<!-- BEGIN CUSTOM ADDITION: actual scores instead of a letter, CVSS 4.0 and 3.x below each other -->
+												<!-- BEGIN CUSTOM ADDITION: actual score instead of a letter, with its CVSS version -->
 												<q-item-section side :data-testid="`finding-cvss-${finding._id}`">
 													<q-chip
-														v-for="score in getFindingCvssScores(finding)"
-														:key="score.label"
 														class="text-white"
 														size="sm"
 														square
-														:style="`background: ${score.color}; margin-top: 1px; margin-bottom: 1px`"
+														:style="`background: ${getFindingColor(finding)}`"
 													>
-														{{ score.label }}
+														{{ getFindingCvssLabel(finding) }}
 													</q-chip>
 												</q-item-section>
 												<!-- END CUSTOM ADDITION -->
@@ -746,8 +744,8 @@ export default {
 			this.drawerOpen = false
 		},
 
-		getFindingColor: function(finding, cvssVersion) {  // CUSTOM ADDITION: cvssVersion
-			let severity = this.getFindingSeverity(finding, cvssVersion)
+		getFindingColor: function(finding) {
+			let severity = this.getFindingSeverity(finding)
 
 			if(this.$settings.report) {
 				const severityColorName = `${severity.toLowerCase()}Color`;
@@ -771,13 +769,16 @@ export default {
 		},
 
 		// BEGIN CUSTOM ADDITION
-		// cvssVersion: 3 or 4; without it CVSS 4.0 is used when filled in, otherwise CVSS 3.x
-		getFindingCvss: function(finding, cvssVersion) {
+		// CVSS 4.0 is leading: CVSS 3.x is only used while no 4.0 vector is filled in
+		usesCvss4: function(finding) {
+			return !!(this.$settings.report && this.$settings.report.public.scoringMethods.CVSS4 && finding.cvssv4)
+		},
+
+		getFindingCvss: function(finding) {
 			try {
-				const methods = this.$settings.report.public.scoringMethods
-				if (cvssVersion !== 3 && methods.CVSS4 && finding.cvssv4)
+				if (this.usesCvss4(finding))
 					return new Cvss4P0(finding.cvssv4).createJsonSchema()
-				if (cvssVersion !== 4 && methods.CVSS3 && finding.cvssv3)
+				if (this.$settings.report.public.scoringMethods.CVSS3 && finding.cvssv3)
 					return new Cvss3P1(finding.cvssv3).createJsonSchema()
 			} catch (err) {
 				// Invalid CVSS format — ignore and treat as no CVSS
@@ -785,20 +786,16 @@ export default {
 			return null
 		},
 
-		// The scores shown in the findings list: one per filled in CVSS version, or a single N when there is nothing to show
-		getFindingCvssScores: function(finding) {
-			const scores = [4, 3]
-				.map(version => ({ version, score: (this.getFindingCvss(finding, version) || {}).baseScore }))
-				.filter(s => typeof s.score === 'number' && !isNaN(s.score))
-			if (!scores.some(s => s.score > 0))
-				return [{ label: 'N', color: this.getFindingColor(finding) }]
-			return scores.map(s => ({ label: `v${s.version} ${s.score.toFixed(1)}`, color: this.getFindingColor(finding, s.version) }))
+		// "v4 7.2" or "v3 7.8", or N without a score above 0
+		getFindingCvssLabel: function(finding) {
+			const cvss = this.getFindingCvss(finding)
+			return cvss && cvss.baseScore > 0 ? `${this.usesCvss4(finding) ? 'v4' : 'v3'} ${cvss.baseScore.toFixed(1)}` : 'N'
 		},
 		// END CUSTOM ADDITION
 
-		getFindingSeverity: function(finding, cvssVersion) {  // CUSTOM ADDITION: cvssVersion
+		getFindingSeverity: function(finding) {
 			let severity = "None"
-			let cvss = this.getFindingCvss(finding, cvssVersion)
+			let cvss = this.getFindingCvss(finding)  // CUSTOM ADDITION
 
 			if (cvss && typeof cvss.baseScore === 'number' && cvss.baseScore >= 0) {
 				severity = cvss.baseSeverity
