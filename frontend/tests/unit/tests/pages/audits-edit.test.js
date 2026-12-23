@@ -818,6 +818,63 @@ describe('Audit Edit Page', () => {
     })
   })
 
+  // BEGIN CUSTOM ADDITION
+  describe('CVSS scores in the findings list', () => {
+    const v3 = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'
+    const v4 = 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N'
+    const cvssColors = { noneColor: 'blue', lowColor: 'green', mediumColor: 'orange', highColor: 'red', criticalColor: 'black' }
+    const withMethods = (CVSS3, CVSS4) => ({ mocks: { $settings: { reviews: { enabled: false }, report: { public: { cvssColors, scoringMethods: { CVSS3, CVSS4 } } } } } })
+    const scores = async (finding, options = withMethods(true, true)) => {
+      const wrapper = await createWrapper(options)
+      await flushPromises()
+      wrapper.vm.audit.sortFindings = []
+      return wrapper.vm.getFindingCvssScores(finding)
+    }
+
+    it('returns both scores, each with its own color', async () => {
+      expect(await scores({ cvssv3: v3, cvssv4: v4 })).toEqual([
+        { label: 'v4 9.8', color: 'black' },
+        { label: 'v3 7.5', color: 'red' }
+      ])
+    })
+
+    it('returns only the score that is filled in', async () => {
+      expect(await scores({ cvssv4: v4 })).toEqual([{ label: 'v4 9.8', color: 'black' }])
+      expect(await scores({ cvssv3: v3 })).toEqual([{ label: 'v3 7.5', color: 'red' }])
+    })
+
+    it('returns a single N without any score', async () => {
+      expect(await scores({})).toEqual([{ label: 'N', color: 'blue' }])
+    })
+
+    it('leaves out a scoring method that is disabled', async () => {
+      expect(await scores({ cvssv3: v3, cvssv4: v4 }, withMethods(true, false))).toEqual([{ label: 'v3 7.5', color: 'red' }])
+      expect(await scores({ cvssv3: v3, cvssv4: v4 }, withMethods(false, true))).toEqual([{ label: 'v4 9.8', color: 'black' }])
+    })
+
+    it('uses the base severity when a version has no environmental severity', async () => {
+      const { Cvss4P0 } = await import('ae-cvss-calculator')
+      const wrapper = await createWrapper(withMethods(true, true))
+      await flushPromises()
+      Cvss4P0.mockImplementationOnce(function() {
+        this.createJsonSchema = () => ({ baseScore: 7.2, baseSeverity: 'HIGH' })
+      })
+      wrapper.vm.audit.sortFindings = [{ category: 'Web', sortValue: 'cvssEnvironmentalScore' }]
+      expect(wrapper.vm.getFindingSeverity({ category: 'Web', cvssv4: v4 }, 4)).toBe('High')
+    })
+
+    it('shows both scores in the list', async () => {
+      const audit = JSON.parse(JSON.stringify(mockAudit))
+      audit.findings[0].cvssv4 = v4
+      AuditService.getAudit.mockResolvedValue({ data: { datas: audit } })
+      const wrapper = await createWrapper({ ...withMethods(true, true), stubs: { 'q-chip': { template: '<span class="chip"><slot /></span>' } } })
+      await flushPromises()
+      const text = wrapper.findAll('[data-testid="finding-cvss-f1"] .chip').map(c => c.text())
+      expect(text).toEqual(['v4 9.8', 'v3 7.5'])
+    })
+  })
+  // END CUSTOM ADDITION
+
   describe('Section Icon', () => {
     it('should return section icon when section is found', async () => {
       const wrapper = await createWrapper()
