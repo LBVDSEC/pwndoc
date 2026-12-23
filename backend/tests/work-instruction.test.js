@@ -292,7 +292,7 @@ module.exports = function(request, app) {
         var r = await asAdmin(request(app).get(`/api/audits/${auditId}/work-instructions/${wiId}/pdf`)).buffer(true).parse(binaryParser)
         expect(r.status).toBe(200)
         expect(r.headers['content-type']).toMatch(/^application\/pdf/)
-        expect(r.headers['content-disposition']).toMatch(/attachment; filename="work-instruction-audit-demo-\d{4}-\d{2}-\d{2}\.pdf"/)
+        expect(r.headers['content-disposition']).toMatch(/attachment; filename="Work-Instruction-audit-demo\.pdf"/)
         const me = (await asAdmin(request(app).get('/api/users/me'))).body.datas
         const pdf = r.body.toString('latin1')
         expect(pdf.startsWith('%PDF-1.4')).toBe(true)

@@ -142,7 +142,7 @@ Routes (in een eigen bestand `backend/src/routes/audit-work-instructions.js`):
 - Paginering: automatisch nieuwe pagina's. Een heading komt nooit als laatste regel onderaan een pagina te staan. Voettekst op elke pagina: "Page n of N" en de titel.
 - Labels in het Engels (besluit van de gebruiker: werkinstructies geheel in het Engels). Datum: vandaag in Europe/Amsterdam (`Intl.DateTimeFormat('nl-NL', {timeZone:'Europe/Amsterdam'})`), dus niet de serverdatum in UTC.
 - Gebruikersnaam: `firstname lastname` uit de user (via `req.decodedToken.id`; de token bevat die velden ook).
-- Response: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="work-instruction-<slug van naam>-<jjjj-mm-dd>.pdf"`. Geen klantnaam in de bestandsnaam: alleen in de inhoud.
+- Response: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="Work-Instruction-<onderwerp>-v<versie>.pdf"` (uit de bronbestandsnaam; geen datum, die staat in de inhoud). Geen klantnaam in de bestandsnaam: alleen in de inhoud.
 - Testbaar: de output begint met `%PDF-1.4`, de xref-offsets kloppen, het aantal `/Type /Page` is goed, en de tekststrings staan erin (ongecomprimeerde streams, dus in tests te doorzoeken).
 
 ### Frontend

@@ -106,9 +106,15 @@ module.exports = function() {
     })
 
     it('Builds a safe file name without spaces or special characters', () => {
-      expect(pdfFilename('Demo Instruction (v2)', new Date('2026-12-18T10:00:00Z'))).toBe('work-instruction-demo-instruction-v2-2026-12-18.pdf')
-      expect(pdfFilename('1.4 - Work Instruction Laptop', new Date('2026-12-18T10:00:00Z'))).toBe('work-instruction-1-4-work-instruction-laptop-2026-12-18.pdf')
-      expect(pdfFilename('', new Date('2026-12-18T10:00:00Z'))).toBe('work-instruction-2026-12-18.pdf')
+      expect(pdfFilename('1.5 - Work Instruction Azure', '1.5 - Work Instruction Azure.md')).toBe('Work-Instruction-Azure-v1.5.pdf')
+      expect(pdfFilename('x', '1.4 - Work instruction Mobile Phone.md')).toBe('Work-Instruction-Mobile-Phone-v1.4.pdf')
+      // the library name can lag behind after a new version is uploaded: the source file wins
+      expect(pdfFilename('1.4 - Work Instruction Laptop', '1.5 - Work Instruction Laptop.md')).toBe('Work-Instruction-Laptop-v1.5.pdf')
+      expect(pdfFilename('1.5 - Work Instruction Laptop', undefined)).toBe('Work-Instruction-Laptop-v1.5.pdf')
+      expect(pdfFilename('', 'Work-Instruction-Azure-v1.5.md')).toBe('Work-Instruction-Azure-v1.5.pdf')
+      expect(pdfFilename('', '365 tenant.md')).toBe('Work-Instruction-365-tenant.pdf')
+      expect(pdfFilename('', 'Caf\u00e9 "x"/..\r\n(b).md')).toBe('Work-Instruction-Cafe-x-b.pdf')
+      expect(pdfFilename('', '')).toBe('Work-Instruction.pdf')
     })
     it('Falls back to the generating user when no team members are known', () => {
       const s = buildWorkInstructionPdf({...base, performers: []}).toString("latin1")
